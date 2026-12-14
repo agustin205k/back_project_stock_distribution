@@ -1,18 +1,20 @@
-import { Schema, model, type InferSchemaType, Types } from 'mongoose';
+import { Schema, model, type Types } from 'mongoose';
 
-const gpsPositionSchema = new Schema(
+export interface IGpsPosition {
+  delivery: Types.ObjectId;
+  lat: number;
+  lng: number;
+  at: Date;
+}
+
+const gpsPositionSchema = new Schema<IGpsPosition>(
   {
-    delivery: { type: Types.ObjectId, ref: 'Delivery', required: true },
-    user: { type: Types.ObjectId, ref: 'User', required: true },
+    delivery: { type: Schema.Types.ObjectId, ref: 'Delivery', required: true },
     lat: { type: Number, required: true },
     lng: { type: Number, required: true },
-    accuracy: { type: Number, min: 0 },
-    recordedAt: { type: Date, default: Date.now, required: true },
+    at: { type: Date, default: Date.now },
   },
   { timestamps: true },
 );
 
-gpsPositionSchema.index({ delivery: 1, recordedAt: 1 });
-
-export type GpsPosition = InferSchemaType<typeof gpsPositionSchema>;
-export const GpsPositionModel = model('GpsPosition', gpsPositionSchema);
+export const GpsPosition = model<IGpsPosition>('GpsPosition', gpsPositionSchema);

@@ -1,23 +1,30 @@
-import { Schema, model, type InferSchemaType, Types } from 'mongoose';
+import { Schema, model, type Types } from 'mongoose';
 
-const clientSchema = new Schema(
+export interface IClient {
+  name: string;
+  phone?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  zone?: Types.ObjectId | null;
+  creditLimit: number;
+  notes?: string;
+  active: boolean;
+}
+
+const clientSchema = new Schema<IClient>(
   {
     name: { type: String, required: true, trim: true },
-    businessName: { type: String, trim: true },
-    address: { type: String, required: true, trim: true },
     phone: { type: String, trim: true },
-    zone: { type: Types.ObjectId, ref: 'Zone' },
+    address: { type: String, trim: true },
+    lat: { type: Number },
+    lng: { type: Number },
+    zone: { type: Schema.Types.ObjectId, ref: 'Zone', default: null },
+    creditLimit: { type: Number, default: 0, min: 0 },
     notes: { type: String, trim: true },
-    accountBalanceCents: { type: Number, default: 0 },
-    isActive: { type: Boolean, default: true },
-    createdBy: { type: Types.ObjectId, ref: 'User' },
+    active: { type: Boolean, default: true },
   },
   { timestamps: true },
 );
 
-clientSchema.index({ zone: 1 });
-clientSchema.index({ name: 1 });
-clientSchema.index({ isActive: 1 });
-
-export type Client = InferSchemaType<typeof clientSchema>;
-export const ClientModel = model('Client', clientSchema);
+export const Client = model<IClient>('Client', clientSchema);

@@ -1,43 +1,51 @@
-import { Schema, model, type InferSchemaType, Types } from 'mongoose';
-import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
+import { Schema, model, type Types } from 'mongoose';
 import { OrderStatus } from '../../../shared/enums/orderStatus.enum';
+import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 
-const orderItemSchema = new Schema(
+export interface OrderItem {
+  product: Types.ObjectId;
+  quantity: number;
+  price: number;
+}
+
+export interface IOrder {
+  client?: Types.ObjectId | null;
+  customerName?: string;
+  customerPhone?: string;
+  address?: string;
+  items: OrderItem[];
+  total: number;
+  status: OrderStatus;
+  origin?: string;
+  paymentMethod?: PaymentMethod;
+  note?: string;
+  deliveryDate?: Date;
+}
+
+const orderItemSchema = new Schema<OrderItem>(
   {
-    product: { type: Types.ObjectId, ref: 'Product', required: true },
-    qtyDelivered: { type: Number, required: true, min: 0 },
-    qtyEmptyReturned: { type: Number, default: 0, min: 0 },
-    unitPriceCents: { type: Number, required: true, min: 0 },
-    subtotalCents: { type: Number, required: true, min: 0 },
+    product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+    quantity: { type: Number, required: true, min: 1 },
+    price: { type: Number, required: true, min: 0 },
   },
   { _id: false },
 );
 
-const orderSchema = new Schema(
+const orderSchema = new Schema<IOrder>(
   {
-    delivery: { type: Types.ObjectId, ref: 'Delivery', required: true },
-    client: { type: Types.ObjectId, ref: 'Client', required: true },
-    seller: { type: Types.ObjectId, ref: 'User', required: true },
+    client: { type: Schema.Types.ObjectId, ref: 'Client', default: null },
+    customerName: { type: String, trim: true },
+    customerPhone: { type: String, trim: true },
+    address: { type: String, trim: true },
     items: { type: [orderItemSchema], default: [] },
-    paymentMethod: {
-      type: String,
-      enum: Object.values(PaymentMethod),
-      required: true,
-    },
-    totalCents: { type: Number, required: true, min: 0 },
-    status: {
-      type: String,
-      enum: Object.values(OrderStatus),
-      default: OrderStatus.PENDIENTE,
-    },
-    notes: { type: String, trim: true },
+    total: { type: Number, default: 0, min: 0 },
+    status: { type: String, enum: Object.values(OrderStatus), default: OrderStatus.PENDIENTE },
+    origin: { type: String, trim: true },
+    paymentMethod: { type: String, enum: Object.values(PaymentMethod) },
+    note: { type: String, trim: true },
+    deliveryDate: { type: Date },
   },
   { timestamps: true },
 );
 
-orderSchema.index({ delivery: 1 });
-orderSchema.index({ client: 1 });
-orderSchema.index({ createdAt: -1 });
-
-export type Order = InferSchemaType<typeof orderSchema>;
-export const OrderModel = model('Order', orderSchema);
+export const Order = model<IOrder>('Order', orderSchema);
