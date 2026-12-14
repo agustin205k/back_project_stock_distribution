@@ -4,6 +4,7 @@ import { productService, type ProductData } from '../services/product.service';
 export const productUseCases = {
   create: (data: ProductData) => productService.create(data),
   list: () => productService.list(),
+  listPublic: () => productService.listPublic(),
 
   async getById(id: string) {
     const product = await productService.findById(id);

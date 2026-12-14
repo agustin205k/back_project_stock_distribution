@@ -6,6 +6,7 @@ import { errorHandler } from './middleware/errorHandler.middleware';
 import { authRouter } from './modules/auth/routes/auth.router';
 import { userRouter } from './modules/user/routes/user.router';
 import { productRouter } from './modules/product/routes/product.router';
+import { storeProductRouter } from './modules/product/routes/storeProduct.router';
 import { containerRouter } from './modules/product/routes/container.router';
 import { clientRouter } from './modules/client/routes/client.router';
 import { zoneRouter } from './modules/client/routes/zone.router';
@@ -28,6 +29,7 @@ app.get('/health', (req, res) => {
 app.use('/auth', authRouter);
 app.use('/users', userRouter);
 app.use('/products', productRouter);
+app.use('/store/products', storeProductRouter);
 app.use('/containers', containerRouter);
 app.use('/clients', clientRouter);
 app.use('/zones', zoneRouter);

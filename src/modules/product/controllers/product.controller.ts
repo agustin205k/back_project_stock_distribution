@@ -6,6 +6,10 @@ export const productController = {
     res.json(await productUseCases.list());
   },
 
+  listPublic: async (_req: Request, res: Response) => {
+    res.json(await productUseCases.listPublic());
+  },
+
   get: async (req: Request, res: Response) => {
     res.json(await productUseCases.getById(String(req.params.id)));
   },
