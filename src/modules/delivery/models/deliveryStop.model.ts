@@ -1,33 +1,27 @@
-import { Schema, model, type InferSchemaType, Types } from 'mongoose';
+import { Schema, model, type Types } from 'mongoose';
 import { StopStatus } from '../../../shared/enums/stopStatus.enum';
 
-const locationSchema = new Schema(
-  {
-    lat: { type: Number, required: true },
-    lng: { type: Number, required: true },
-  },
-  { _id: false },
-);
+export interface IDeliveryStop {
+  delivery: Types.ObjectId;
+  client: Types.ObjectId;
+  order?: Types.ObjectId | null;
+  status: StopStatus;
+  orderIndex: number;
+  notes?: string;
+  visitedAt?: Date | null;
+}
 
-const deliveryStopSchema = new Schema(
+const deliveryStopSchema = new Schema<IDeliveryStop>(
   {
-    delivery: { type: Types.ObjectId, ref: 'Delivery', required: true },
-    client: { type: Types.ObjectId, ref: 'Client', required: true },
-    order: { type: Types.ObjectId, ref: 'Order' },
-    sequence: { type: Number, required: true, min: 0 },
-    status: {
-      type: String,
-      enum: Object.values(StopStatus),
-      default: StopStatus.PENDIENTE,
-    },
-    arrivedAt: { type: Date },
-    completedAt: { type: Date },
-    location: { type: locationSchema },
+    delivery: { type: Schema.Types.ObjectId, ref: 'Delivery', required: true },
+    client: { type: Schema.Types.ObjectId, ref: 'Client', required: true },
+    order: { type: Schema.Types.ObjectId, ref: 'Order', default: null },
+    status: { type: String, enum: Object.values(StopStatus), default: StopStatus.PENDIENTE },
+    orderIndex: { type: Number, default: 0 },
+    notes: { type: String, trim: true },
+    visitedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
-deliveryStopSchema.index({ delivery: 1, sequence: 1 });
-
-export type DeliveryStop = InferSchemaType<typeof deliveryStopSchema>;
-export const DeliveryStopModel = model('DeliveryStop', deliveryStopSchema);
+export const DeliveryStop = model<IDeliveryStop>('DeliveryStop', deliveryStopSchema);

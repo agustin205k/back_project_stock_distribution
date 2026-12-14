@@ -1,41 +1,23 @@
-import { Schema, model, type InferSchemaType, Types } from 'mongoose';
-import { DeliveryDay } from '../../../shared/enums/deliveryDay.enum';
+import { Schema, model, type Types } from 'mongoose';
 import { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
 
-const truckLoadItemSchema = new Schema(
-  {
-    product: { type: Types.ObjectId, ref: 'Product', required: true },
-    qtyLoaded: { type: Number, required: true, min: 0 },
-    qtyReturnedFull: { type: Number, default: 0, min: 0 },
-    qtySold: { type: Number, default: 0, min: 0 },
-  },
-  { _id: false },
-);
+export interface IDelivery {
+  driver?: Types.ObjectId | null;
+  date: Date;
+  status: DeliveryStatus;
+  vehicle?: string;
+  notes?: string;
+}
 
-const deliverySchema = new Schema(
+const deliverySchema = new Schema<IDelivery>(
   {
-    date: { type: Date, required: true },
-    day: {
-      type: String,
-      enum: Object.values(DeliveryDay),
-      required: true,
-    },
-    driver: { type: Types.ObjectId, ref: 'User', required: true },
-    status: {
-      type: String,
-      enum: Object.values(DeliveryStatus),
-      default: DeliveryStatus.PLANIFICADO,
-    },
-    truckLoad: { type: [truckLoadItemSchema], default: [] },
-    startedAt: { type: Date },
-    finishedAt: { type: Date },
+    driver: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    date: { type: Date, default: Date.now },
+    status: { type: String, enum: Object.values(DeliveryStatus), default: DeliveryStatus.PLANIFICADO },
+    vehicle: { type: String, trim: true },
     notes: { type: String, trim: true },
   },
   { timestamps: true },
 );
 
-deliverySchema.index({ date: 1 });
-deliverySchema.index({ driver: 1, date: 1 });
-
-export type Delivery = InferSchemaType<typeof deliverySchema>;
-export const DeliveryModel = model('Delivery', deliverySchema);
+export const Delivery = model<IDelivery>('Delivery', deliverySchema);

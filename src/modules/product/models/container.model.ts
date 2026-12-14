@@ -1,16 +1,26 @@
-import { Schema, model, type InferSchemaType, Types } from 'mongoose';
+import { Schema, model, type Types } from 'mongoose';
 
-const containerSchema = new Schema(
+export interface IContainer {
+  name: string;
+  type: 'soda' | 'bidon';
+  capacityLiters: number;
+  stock: number;
+  cost: number;
+  active: boolean;
+}
+
+const containerSchema = new Schema<IContainer>(
   {
     name: { type: String, required: true, trim: true },
-    capacityLabel: { type: String, required: true, trim: true },
-    returnable: { type: Boolean, default: true },
-    stockEmptyWarehouse: { type: Number, default: 0, min: 0 },
-    stockInCirculation: { type: Number, default: 0, min: 0 },
-    linkedProduct: { type: Types.ObjectId, ref: 'Product' },
+    type: { type: String, enum: ['soda', 'bidon'], default: 'soda' },
+    capacityLiters: { type: Number, required: true, min: 0 },
+    stock: { type: Number, default: 0, min: 0 },
+    cost: { type: Number, default: 0, min: 0 },
+    active: { type: Boolean, default: true },
   },
   { timestamps: true },
 );
 
-export type Container = InferSchemaType<typeof containerSchema>;
-export const ContainerModel = model('Container', containerSchema);
+export type ContainerRef = Types.ObjectId;
+
+export const Container = model<IContainer>('Container', containerSchema);

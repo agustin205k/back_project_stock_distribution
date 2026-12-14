@@ -1,19 +1,27 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type Types } from 'mongoose';
 import { DeliveryDay } from '../../../shared/enums/deliveryDay.enum';
 
-const zoneSchema = new Schema(
+export interface IZone {
+  name: string;
+  deliveryDays: DeliveryDay[];
+  lat?: number;
+  lng?: number;
+  color?: string;
+  active: boolean;
+}
+
+const zoneSchema = new Schema<IZone>(
   {
-    name: { type: String, required: true, unique: true, trim: true },
-    description: { type: String, trim: true },
-    deliveryDays: {
-      type: [String],
-      enum: Object.values(DeliveryDay),
-      default: [],
-    },
-    isActive: { type: Boolean, default: true },
+    name: { type: String, required: true, trim: true },
+    deliveryDays: { type: [String], enum: Object.values(DeliveryDay), default: [] },
+    lat: { type: Number },
+    lng: { type: Number },
+    color: { type: String, default: '#15618f' },
+    active: { type: Boolean, default: true },
   },
   { timestamps: true },
 );
 
-export type Zone = InferSchemaType<typeof zoneSchema>;
-export const ZoneModel = model('Zone', zoneSchema);
+export type ZoneDocument = IZone & Types.ObjectId;
+
+export const Zone = model<IZone>('Zone', zoneSchema);
