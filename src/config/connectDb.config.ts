@@ -4,8 +4,14 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 async function connectDb() {
+  const mongoUri = process.env.MONGO_URI;
+
+  if (!mongoUri) {
+    throw new Error('MONGO_URI no esta definida en las variables de entorno');
+  }
+
   try {
-    await mongoose.connect(process.env.MONGO_URI as string);
+    await mongoose.connect(mongoUri);
     console.log('DB Conectada');
   } catch (error) {
     console.log('ERROR AL CONECTAR DB', error);
