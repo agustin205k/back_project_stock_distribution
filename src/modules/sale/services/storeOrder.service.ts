@@ -12,6 +12,8 @@ export interface PublicOrderInput {
   customerName: string;
   customerPhone?: string;
   address?: string;
+  lat?: number;
+  lng?: number;
   note?: string;
   items: PublicOrderItemInput[];
 }
@@ -59,6 +61,8 @@ export const storeOrderService = {
       customerName: input.customerName,
       customerPhone: input.customerPhone,
       address: input.address,
+      lat: input.lat,
+      lng: input.lng,
       note: input.note,
       items: orderItems,
       total,

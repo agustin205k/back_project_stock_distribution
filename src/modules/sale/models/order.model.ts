@@ -13,6 +13,8 @@ export interface IOrder {
   customerName?: string;
   customerPhone?: string;
   address?: string;
+  lat?: number;
+  lng?: number;
   items: OrderItem[];
   total: number;
   status: OrderStatus;
@@ -37,6 +39,8 @@ const orderSchema = new Schema<IOrder>(
     customerName: { type: String, trim: true },
     customerPhone: { type: String, trim: true },
     address: { type: String, trim: true },
+    lat: { type: Number, min: -90, max: 90 },
+    lng: { type: Number, min: -180, max: 180 },
     items: { type: [orderItemSchema], default: [] },
     total: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: Object.values(OrderStatus), default: OrderStatus.PENDIENTE },
