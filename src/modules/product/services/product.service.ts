@@ -17,6 +17,7 @@ export interface ProductData {
 export const productService = {
   create: (data: ProductData) => Product.create(data),
   list: () => Product.find().populate('container').sort({ name: 1 }),
+  listPublic: () => Product.find({ active: true, visibleInStore: true }).sort({ category: 1, name: 1 }),
   findById: (id: string) => Product.findById(id).populate('container'),
   update: (id: string, data: Partial<ProductData>) =>
     Product.findByIdAndUpdate(id, data, { new: true, runValidators: true }).populate('container'),
