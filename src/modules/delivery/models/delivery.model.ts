@@ -7,6 +7,7 @@ export interface IDelivery {
   status: DeliveryStatus;
   vehicle?: string;
   notes?: string;
+  distanceKm?: number;
 }
 
 const deliverySchema = new Schema<IDelivery>(
@@ -16,6 +17,7 @@ const deliverySchema = new Schema<IDelivery>(
     status: { type: String, enum: Object.values(DeliveryStatus), default: DeliveryStatus.PLANIFICADO },
     vehicle: { type: String, trim: true },
     notes: { type: String, trim: true },
+    distanceKm: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true },
 );

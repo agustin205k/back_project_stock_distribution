@@ -27,12 +27,16 @@ export const deliveryService = {
   list: (filter: Record<string, unknown> = {}) =>
     Delivery.find(filter).populate('driver', 'name email').sort({ date: -1 }),
   findById: (id: string) => Delivery.findById(id),
-  updateStatus: (id: string, status: DeliveryStatus) =>
-    Delivery.findByIdAndUpdate(id, { status }, { new: true, runValidators: true }),
+  updateStatus: (id: string, status: DeliveryStatus, distanceKm?: number) => {
+    const update: { status: DeliveryStatus; distanceKm?: number } = { status };
+    if (typeof distanceKm === 'number') update.distanceKm = distanceKm;
+    return Delivery.findByIdAndUpdate(id, update, { new: true, runValidators: true });
+  },
 
   createStop: (data: StopData) => DeliveryStop.create(data),
   listStops: (deliveryId: string) =>
     DeliveryStop.find({ delivery: deliveryId }).populate('client').sort({ orderIndex: 1 }),
+  findStopById: (stopId: string) => DeliveryStop.findById(stopId),
   updateStopStatus: (stopId: string, status: StopStatus) =>
     DeliveryStop.findByIdAndUpdate(
       stopId,
@@ -40,8 +44,9 @@ export const deliveryService = {
       { new: true, runValidators: true },
     ),
 
-  addPosition: (delivery: string, lat: number, lng: number) =>
-    GpsPosition.create({ delivery, lat, lng }),
-  listPositions: (deliveryId: string) =>
-    GpsPosition.find({ delivery: deliveryId }).sort({ at: 1 }),
+  addPosition: (delivery: string, lat: number, lng: number, speed: number | null) =>
+    GpsPosition.create({ delivery, lat, lng, speed }),
+  listPositions: (deliveryId: string, limit: number) =>
+    GpsPosition.find({ delivery: deliveryId }).sort({ at: 1 }).limit(limit),
+  listAllPositions: (deliveryId: string) => GpsPosition.find({ delivery: deliveryId }).sort({ at: 1 }),
 };

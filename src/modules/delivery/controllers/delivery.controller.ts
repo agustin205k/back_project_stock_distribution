@@ -8,7 +8,7 @@ export const deliveryController = {
   },
 
   get: async (req: Request, res: Response) => {
-    res.json(await deliveryUseCases.getById(String(req.params.id)));
+    res.json(await deliveryUseCases.getById(String(req.params.id), req.user as unknown as AuthenticatedUser));
   },
 
   create: async (req: Request, res: Response) => {
@@ -26,25 +26,47 @@ export const deliveryController = {
   },
 
   listStops: async (req: Request, res: Response) => {
-    res.json(await deliveryUseCases.listStops(String(req.params.id)));
+    res.json(await deliveryUseCases.listStops(String(req.params.id), req.user as unknown as AuthenticatedUser));
   },
 
   createStop: async (req: Request, res: Response) => {
     res.status(201).json(
-      await deliveryUseCases.createStop({ ...req.body, delivery: String(req.params.id) }),
+      await deliveryUseCases.createStop(
+        { ...req.body, delivery: String(req.params.id) },
+        req.user as unknown as AuthenticatedUser,
+      ),
     );
   },
 
   updateStopStatus: async (req: Request, res: Response) => {
-    res.json(await deliveryUseCases.updateStopStatus(String(req.params.id), req.body.status));
+    res.json(
+      await deliveryUseCases.updateStopStatus(
+        String(req.params.id),
+        req.body.status,
+        req.user as unknown as AuthenticatedUser,
+      ),
+    );
   },
 
   addPosition: async (req: Request, res: Response) => {
-    const { lat, lng } = req.body as { lat: number; lng: number };
-    res.status(201).json(await deliveryUseCases.addPosition(String(req.params.id), lat, lng));
+    const { lat, lng, speed } = req.body as { lat: number; lng: number; speed?: number | null };
+    const normalizedSpeed = speed === undefined ? null : speed;
+    res.status(201).json(
+      await deliveryUseCases.addPosition(
+        String(req.params.id),
+        req.user as unknown as AuthenticatedUser,
+        lat,
+        lng,
+        normalizedSpeed,
+      ),
+    );
   },
 
   listPositions: async (req: Request, res: Response) => {
-    res.json(await deliveryUseCases.listPositions(String(req.params.id)));
+    const raw = Number(req.query.limit);
+    const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 2000) : 500;
+    res.json(
+      await deliveryUseCases.listPositions(String(req.params.id), req.user as unknown as AuthenticatedUser, limit),
+    );
   },
 };
