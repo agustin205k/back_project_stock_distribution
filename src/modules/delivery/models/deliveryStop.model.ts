@@ -9,6 +9,7 @@ export interface IDeliveryStop {
   orderIndex: number;
   notes?: string;
   visitedAt?: Date | null;
+  deferredAt?: Date | null;
 }
 
 const deliveryStopSchema = new Schema<IDeliveryStop>(
@@ -20,6 +21,7 @@ const deliveryStopSchema = new Schema<IDeliveryStop>(
     orderIndex: { type: Number, default: 0 },
     notes: { type: String, trim: true },
     visitedAt: { type: Date, default: null },
+    deferredAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
