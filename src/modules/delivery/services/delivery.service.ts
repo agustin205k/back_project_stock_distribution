@@ -4,6 +4,7 @@ import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { Delivery } from '../models/delivery.model';
 import { DeliveryStop } from '../models/deliveryStop.model';
 import { GpsPosition } from '../models/gpsPosition.model';
+import { buildStopStatusUpdate } from '../helpers/visit.helpers';
 
 export interface DeliveryData {
   driver?: Types.ObjectId | string | null;
@@ -40,7 +41,7 @@ export const deliveryService = {
   updateStopStatus: (stopId: string, status: StopStatus) =>
     DeliveryStop.findByIdAndUpdate(
       stopId,
-      { status, visitedAt: status === 'VISITADO' ? new Date() : null },
+      buildStopStatusUpdate(status),
       { new: true, runValidators: true },
     ),
 
