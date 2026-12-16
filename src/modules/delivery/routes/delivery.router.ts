@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { body } from 'express-validator';
+import { body, query } from 'express-validator';
 import { authorize } from '../../../middleware/authorize.middleware';
 import { authenticate } from '../../../middleware/jwt.middleware';
 import { validate } from '../../../middleware/validator.middleware';
@@ -50,13 +50,19 @@ deliveryRouter.patch(
   deliveryController.updateStopStatus,
 );
 
-deliveryRouter.get('/:id/positions', deliveryController.listPositions);
+deliveryRouter.get(
+  '/:id/positions',
+  query('limit').optional().isInt({ min: 1, max: 2000 }).withMessage('Límite inválido'),
+  validate,
+  deliveryController.listPositions,
+);
 
 deliveryRouter.post(
   '/:id/positions',
   authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
-  body('lat').isFloat().withMessage('Latitud inválida'),
-  body('lng').isFloat().withMessage('Longitud inválida'),
+  body('lat').isFloat({ min: -90, max: 90 }).withMessage('Latitud inválida'),
+  body('lng').isFloat({ min: -180, max: 180 }).withMessage('Longitud inválida'),
+  body('speed').optional({ nullable: true }).isFloat({ min: 0 }).withMessage('Velocidad inválida'),
   validate,
   deliveryController.addPosition,
 );
