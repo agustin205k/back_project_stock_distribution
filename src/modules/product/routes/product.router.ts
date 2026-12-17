@@ -20,11 +20,23 @@ productRouter.post(
   body('name').isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
   body('category').optional().isIn(Object.values(ProductCategory)),
   body('price').isFloat({ min: 0 }).withMessage('Precio inválido'),
+  body('stock').optional().isFloat({ min: 0 }).withMessage('Stock inválido'),
+  body('minStock').optional().isFloat({ min: 0 }).withMessage('Stock mínimo inválido'),
   validate,
   productController.create,
 );
 
-productRouter.patch('/:id', authorize(UserRole.ADMIN), productController.update);
+productRouter.patch(
+  '/:id',
+  authorize(UserRole.ADMIN),
+  body('name').optional().isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
+  body('category').optional().isIn(Object.values(ProductCategory)),
+  body('price').optional().isFloat({ min: 0 }).withMessage('Precio inválido'),
+  body('stock').optional().isFloat({ min: 0 }).withMessage('Stock inválido'),
+  body('minStock').optional().isFloat({ min: 0 }).withMessage('Stock mínimo inválido'),
+  validate,
+  productController.update,
+);
 productRouter.delete('/:id', authorize(UserRole.ADMIN), productController.remove);
 
 export { productRouter };
