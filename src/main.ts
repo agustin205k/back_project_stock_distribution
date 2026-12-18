@@ -16,6 +16,7 @@ import { orderRouter } from './modules/sale/routes/order.router';
 import { storeOrderRouter } from './modules/sale/routes/storeOrder.router';
 import { saleRouter } from './modules/sale/routes/sale.router';
 import { settlementRouter } from './modules/settlement/routes/settlement.router';
+import { supplierRouter } from './modules/settlement/routes/supplier.router';
 import { reportRouter } from './modules/report/routes/report.router';
 
 const app = express();
@@ -40,6 +41,7 @@ app.use('/sales/orders', orderRouter);
 app.use('/store/orders', storeOrderRouter);
 app.use('/sales', saleRouter);
 app.use('/settlements', settlementRouter);
+app.use('/suppliers', supplierRouter);
 app.use('/reports', reportRouter);
 
 app.use(errorHandler);
