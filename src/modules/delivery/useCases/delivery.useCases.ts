@@ -1,11 +1,11 @@
 import type { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
 import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
-import { ForbiddenError, NotFoundError } from '../../../shared/errors/app.error';
+import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error';
 import type { AuthenticatedUser } from '../../../middleware/jwt.middleware';
 import { deliveryService, type DeliveryData, type StopData } from '../services/delivery.service';
 import { computeDistanceKm } from '../helpers/delivery.helpers';
-import { isVisitOnOtherDay, latestVisitPerClient, lookbackStart } from '../helpers/clientStatus.helpers';
+import { canAddStops, isVisitOnOtherDay, latestVisitPerClient, lookbackStart } from '../helpers/clientStatus.helpers';
 
 const ownFilter = (user: AuthenticatedUser) => (user.role === UserRole.ADMIN ? {} : { driver: user.id });
 
@@ -47,7 +47,10 @@ export const deliveryUseCases = {
   },
 
   async createStop(data: StopData, user: AuthenticatedUser) {
-    await assertCanAccessDelivery(String(data.delivery), user);
+    const delivery = await assertCanAccessDelivery(String(data.delivery), user);
+    if (!canAddStops(delivery.status)) {
+      throw new BadRequestError('Solo se pueden agregar clientes a repartos planificados o en ruta');
+    }
     return deliveryService.createStop(data);
   },
 

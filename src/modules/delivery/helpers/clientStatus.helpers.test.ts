@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
 import {
   calendarDayKey,
+  canAddStops,
   isVisitOnOtherDay,
   latestVisitPerClient,
   LOOKBACK_DAYS,
@@ -63,6 +65,18 @@ describe('latestVisitPerClient', () => {
 
   it('returns an empty list when there are no visits', () => {
     assert.deepEqual(latestVisitPerClient([]), []);
+  });
+});
+
+describe('canAddStops', () => {
+  it('allows planned and in-route deliveries', () => {
+    assert.equal(canAddStops(DeliveryStatus.PLANIFICADO), true);
+    assert.equal(canAddStops(DeliveryStatus.EN_RUTA), true);
+  });
+
+  it('rejects finished and settled deliveries', () => {
+    assert.equal(canAddStops(DeliveryStatus.FINALIZADO), false);
+    assert.equal(canAddStops(DeliveryStatus.RENDIDO), false);
   });
 });
 

@@ -36,7 +36,7 @@ deliveryRouter.get('/:id/stops', deliveryController.listStops);
 
 deliveryRouter.post(
   '/:id/stops',
-  authorize(UserRole.ADMIN),
+  authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
   body('client').isMongoId().withMessage('Cliente inválido'),
   validate,
   deliveryController.createStop,

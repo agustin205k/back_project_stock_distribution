@@ -1,3 +1,5 @@
+import { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
+
 // Ventana (en días) con la que se consideran las visitas y los pedidos anteriores de un cliente.
 export const LOOKBACK_DAYS = 14;
 
@@ -33,6 +35,10 @@ export const latestVisitPerClient = <T extends { client: string; visitedAt: Date
   }
   return [...latest.values()].sort((a, b) => b.visitedAt.getTime() - a.visitedAt.getTime());
 };
+
+// Solo se pueden agregar clientes a un reparto que todavía no terminó.
+export const canAddStops = (status: DeliveryStatus): boolean =>
+  status === DeliveryStatus.PLANIFICADO || status === DeliveryStatus.EN_RUTA;
 
 // Interpreta el parámetro `clients` (ids separados por coma).
 // - sin valor: devuelve `undefined` (se usan los clientes del reparto).
