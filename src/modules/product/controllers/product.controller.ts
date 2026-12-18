@@ -15,11 +15,21 @@ export const productController = {
   },
 
   create: async (req: Request, res: Response) => {
-    res.status(201).json(await productUseCases.create(req.body));
+    res.status(201).json(await productUseCases.create(req.body, req.user?.id));
   },
 
   update: async (req: Request, res: Response) => {
-    res.json(await productUseCases.update(String(req.params.id), req.body));
+    res.json(await productUseCases.update(String(req.params.id), req.body, req.user?.id));
+  },
+
+  updatePrice: async (req: Request, res: Response) => {
+    res.json(
+      await productUseCases.updatePrice(
+        String(req.params.id),
+        Number(req.body.price),
+        req.user?.id,
+      ),
+    );
   },
 
   remove: async (req: Request, res: Response) => {

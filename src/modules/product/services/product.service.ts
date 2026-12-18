@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import { ProductCategory } from '../../../shared/enums/productCategory.enum';
-import { Product } from '../models/product.model';
+import { Product, type IPriceChange } from '../models/product.model';
 
 export interface ProductData {
   name: string;
@@ -14,12 +14,30 @@ export interface ProductData {
   active?: boolean;
 }
 
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export const productService = {
-  create: (data: ProductData) => Product.create(data),
+  create: (data: ProductData & { priceHistory?: IPriceChange[] }) => Product.create(data),
   list: () => Product.find().populate('container').sort({ name: 1 }),
-  listPublic: () => Product.find({ active: true, visibleInStore: true }).sort({ category: 1, name: 1 }),
+  listPublic: () =>
+    Product.find({ active: true, visibleInStore: true })
+      .select('-priceHistory')
+      .sort({ category: 1, name: 1 }),
   findById: (id: string) => Product.findById(id).populate('container'),
-  update: (id: string, data: Partial<ProductData>) =>
-    Product.findByIdAndUpdate(id, data, { new: true, runValidators: true }).populate('container'),
+
+  /** Busca un producto con el mismo nombre (sin distinguir mayúsculas), excluyendo `excludeId`. */
+  findByName: (name: string, excludeId?: string) =>
+    Product.findOne({
+      name: { $regex: `^${escapeRegex(name.trim())}$`, $options: 'i' },
+      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+    }),
+
+  update: (id: string, data: Partial<ProductData>, priceChange?: IPriceChange) =>
+    Product.findByIdAndUpdate(
+      id,
+      priceChange ? { $set: data, $push: { priceHistory: priceChange } } : { $set: data },
+      { new: true, runValidators: true },
+    ).populate('container'),
+
   remove: (id: string) => Product.findByIdAndDelete(id),
 };
