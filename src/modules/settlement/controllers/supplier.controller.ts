@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { supplierAccountUseCases } from '../useCases/supplierAccount.useCases';
 import { supplierUseCases } from '../useCases/supplier.useCases';
 
 export const supplierController = {
@@ -12,6 +13,23 @@ export const supplierController = {
 
   create: async (req: Request, res: Response) => {
     res.status(201).json(await supplierUseCases.create(req.body));
+  },
+
+  getAccount: async (req: Request, res: Response) => {
+    res.json(await supplierAccountUseCases.getAccount(String(req.params.id)));
+  },
+
+  registerPayment: async (req: Request, res: Response) => {
+    const { amountCents, paymentMethod, notes } = req.body;
+    res
+      .status(201)
+      .json(
+        await supplierAccountUseCases.registerPayment(
+          String(req.params.id),
+          { amountCents, paymentMethod, notes },
+          req.user!.id,
+        ),
+      );
   },
 
   update: async (req: Request, res: Response) => {
