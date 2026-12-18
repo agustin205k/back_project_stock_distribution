@@ -1,9 +1,20 @@
 import { NotFoundError } from '../../../shared/errors/app.error';
 import { clientService, type ClientData } from '../services/client.service';
+import { zoneService } from '../services/zone.service';
+
+async function ensureZoneExists(zone: ClientData['zone']) {
+  if (zone && !(await zoneService.findById(String(zone)))) {
+    throw new NotFoundError('Zona no encontrada');
+  }
+}
 
 export const clientUseCases = {
-  create: (data: ClientData) => clientService.create(data),
   list: () => clientService.list(),
+
+  async create(data: ClientData) {
+    await ensureZoneExists(data.zone);
+    return clientService.create(data);
+  },
 
   async getById(id: string) {
     const client = await clientService.findById(id);
@@ -14,6 +25,7 @@ export const clientUseCases = {
   },
 
   async update(id: string, data: Partial<ClientData>) {
+    await ensureZoneExists(data.zone);
     const client = await clientService.update(id, data);
     if (!client) {
       throw new NotFoundError('Cliente no encontrado');
