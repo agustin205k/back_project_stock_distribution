@@ -27,5 +27,7 @@ export const orderService = {
     Order.findById(id).populate('client').populate('items.product'),
   updateStatus: (id: string, status: OrderStatus) =>
     Order.findByIdAndUpdate(id, { status }, { new: true, runValidators: true }),
+  updatePhone: (id: string, customerPhone: string) =>
+    Order.findByIdAndUpdate(id, { customerPhone }, { new: true, runValidators: true }),
   remove: (id: string) => Order.findByIdAndDelete(id),
 };

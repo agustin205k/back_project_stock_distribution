@@ -18,6 +18,10 @@ export const orderController = {
     res.json(await orderUseCases.updateStatus(String(req.params.id), req.body.status));
   },
 
+  updatePhone: async (req: Request, res: Response) => {
+    res.json(await orderUseCases.updatePhone(String(req.params.id), req.body.customerPhone));
+  },
+
   remove: async (req: Request, res: Response) => {
     await orderUseCases.remove(String(req.params.id));
     res.status(204).send();

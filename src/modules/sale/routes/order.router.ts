@@ -17,6 +17,7 @@ orderRouter.get('/:id', orderController.get);
 
 orderRouter.post(
   '/',
+  body('customerPhone').isString().trim().notEmpty().withMessage('El teléfono es obligatorio'),
   body('items').isArray({ min: 1 }).withMessage('El pedido debe tener al menos un producto'),
   body('paymentMethod')
     .optional({ values: 'falsy' })
@@ -32,6 +33,14 @@ orderRouter.patch(
   body('status').isIn(Object.values(OrderStatus)).withMessage('Estado inválido'),
   validate,
   orderController.updateStatus,
+);
+
+orderRouter.patch(
+  '/:id',
+  authorize(UserRole.ADMIN),
+  body('customerPhone').isString().trim().notEmpty().withMessage('El teléfono es obligatorio'),
+  validate,
+  orderController.updatePhone,
 );
 
 orderRouter.delete('/:id', authorize(UserRole.ADMIN), orderController.remove);
