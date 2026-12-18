@@ -23,6 +23,11 @@ export const productService = {
     Product.find({ active: true, visibleInStore: true })
       .select('-priceHistory')
       .sort({ category: 1, name: 1 }),
+  /** Productos activos por debajo de su stock mínimo. Con mínimo en 0 no se avisa. */
+  listLowStock: () =>
+    Product.find({ active: true, minStock: { $gt: 0 }, $expr: { $lt: ['$stock', '$minStock'] } })
+      .select('name stock minStock')
+      .sort({ name: 1 }),
   findById: (id: string) => Product.findById(id).populate('container'),
 
   /** Busca un producto con el mismo nombre (sin distinguir mayúsculas), excluyendo `excludeId`. */

@@ -25,6 +25,7 @@ export const orderService = {
   list: () => Order.find().populate('client').populate('items.product').sort({ createdAt: -1 }),
   findById: (id: string) =>
     Order.findById(id).populate('client').populate('items.product'),
+  countByStatus: (status: OrderStatus) => Order.countDocuments({ status }),
   updateStatus: (id: string, status: OrderStatus) =>
     Order.findByIdAndUpdate(id, { status }, { new: true, runValidators: true }),
   remove: (id: string) => Order.findByIdAndDelete(id),

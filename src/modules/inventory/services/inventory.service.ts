@@ -39,6 +39,11 @@ export const inventoryService = {
 export const supplyService = {
   list: () => Supply.find().sort({ kind: 1 }),
   findById: (id: string) => Supply.findById(id),
+  /** Insumos por debajo de su stock mínimo. Con mínimo en 0 no se avisa. */
+  listLowStock: () =>
+    Supply.find({ minStock: { $gt: 0 }, $expr: { $lt: ['$stock', '$minStock'] } })
+      .select('name stock minStock unit')
+      .sort({ name: 1 }),
   findByKind: (kind: SupplyKind) => Supply.findOne({ kind }),
   create: (data: SupplyData) => Supply.create(data),
   update: (id: string, data: Partial<Pick<SupplyData, 'name' | 'minStock'>>) =>
