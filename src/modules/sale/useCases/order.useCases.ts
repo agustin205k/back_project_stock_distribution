@@ -22,14 +22,6 @@ export const orderUseCases = {
     return order;
   },
 
-  async updatePhone(id: string, customerPhone: string) {
-    const order = await orderService.updatePhone(id, customerPhone);
-    if (!order) {
-      throw new NotFoundError('Pedido no encontrado');
-    }
-    return order;
-  },
-
   async remove(id: string) {
     const order = await orderService.remove(id);
     if (!order) {
