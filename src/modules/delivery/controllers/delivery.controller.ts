@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import type { AuthenticatedUser } from '../../../middleware/jwt.middleware';
+import { BadRequestError } from '../../../shared/errors/app.error';
+import { parseClientIds } from '../helpers/clientStatus.helpers';
 import { deliveryUseCases } from '../useCases/delivery.useCases';
 
 export const deliveryController = {
@@ -67,6 +69,20 @@ export const deliveryController = {
     const limit = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 2000) : 500;
     res.json(
       await deliveryUseCases.listPositions(String(req.params.id), req.user as unknown as AuthenticatedUser, limit),
+    );
+  },
+
+  listPreviousVisits: async (req: Request, res: Response) => {
+    const clientIds = parseClientIds(req.query.clients);
+    if (clientIds === null) {
+      throw new BadRequestError('Lista de clientes inválida');
+    }
+    res.json(
+      await deliveryUseCases.listPreviousVisits(
+        String(req.params.id),
+        req.user as unknown as AuthenticatedUser,
+        clientIds,
+      ),
     );
   },
 

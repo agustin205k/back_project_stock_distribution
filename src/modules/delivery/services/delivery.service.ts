@@ -4,6 +4,7 @@ import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { Delivery } from '../models/delivery.model';
 import { DeliveryStop } from '../models/deliveryStop.model';
 import { GpsPosition } from '../models/gpsPosition.model';
+import { COMPLETED_VISIT_STATUSES } from '../helpers/visit.helpers';
 import { buildStopStatusUpdate } from '../helpers/visit.helpers';
 
 export interface DeliveryData {
@@ -37,6 +38,14 @@ export const deliveryService = {
   createStop: (data: StopData) => DeliveryStop.create(data),
   listStops: (deliveryId: string) =>
     DeliveryStop.find({ delivery: deliveryId }).populate('client').sort({ orderIndex: 1 }),
+  // Paradas completadas (visitado o no compró) de los clientes dados, en otros repartos y desde `since`.
+  findCompletedStops: (clientIds: string[], excludeDeliveryId: string, since: Date) =>
+    DeliveryStop.find({
+      client: { $in: clientIds },
+      delivery: { $ne: excludeDeliveryId },
+      status: { $in: COMPLETED_VISIT_STATUSES },
+      visitedAt: { $gte: since },
+    }).sort({ visitedAt: -1 }),
   findStopById: (stopId: string) => DeliveryStop.findById(stopId),
   updateStopStatus: (stopId: string, status: StopStatus) =>
     DeliveryStop.findByIdAndUpdate(

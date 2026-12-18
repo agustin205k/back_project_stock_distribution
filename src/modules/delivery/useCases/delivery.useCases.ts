@@ -5,6 +5,7 @@ import { ForbiddenError, NotFoundError } from '../../../shared/errors/app.error'
 import type { AuthenticatedUser } from '../../../middleware/jwt.middleware';
 import { deliveryService, type DeliveryData, type StopData } from '../services/delivery.service';
 import { computeDistanceKm } from '../helpers/delivery.helpers';
+import { isVisitOnOtherDay, latestVisitPerClient, lookbackStart } from '../helpers/clientStatus.helpers';
 
 const ownFilter = (user: AuthenticatedUser) => (user.role === UserRole.ADMIN ? {} : { driver: user.id });
 
@@ -17,6 +18,13 @@ const assertCanAccessDelivery = async (deliveryId: string, user: AuthenticatedUs
     throw new ForbiddenError('Este reparto no te pertenece');
   }
   return delivery;
+};
+
+// Clientes a consultar: los pedidos explícitamente o, si no hay, los de las paradas del reparto.
+const resolveClientIds = async (deliveryId: string, requested?: string[]) => {
+  if (requested) return requested;
+  const stops = await deliveryService.listStops(deliveryId);
+  return stops.map((stop) => String((stop.client as { _id?: unknown })?._id ?? stop.client));
 };
 
 export const deliveryUseCases = {
@@ -65,6 +73,23 @@ export const deliveryUseCases = {
   async listPositions(deliveryId: string, user: AuthenticatedUser, limit: number) {
     await assertCanAccessDelivery(deliveryId, user);
     return deliveryService.listPositions(deliveryId, limit);
+  },
+
+  // Última visita completada de cada cliente en un día distinto al del reparto, dentro de la ventana de 14 días.
+  async listPreviousVisits(deliveryId: string, user: AuthenticatedUser, requested?: string[]) {
+    const delivery = await assertCanAccessDelivery(deliveryId, user);
+    const clientIds = await resolveClientIds(deliveryId, requested);
+    if (clientIds.length === 0) return [];
+    const stops = await deliveryService.findCompletedStops(clientIds, deliveryId, lookbackStart());
+    const visits = stops
+      .filter((stop) => stop.visitedAt && isVisitOnOtherDay(stop.visitedAt, delivery.date))
+      .map((stop) => ({
+        client: String(stop.client),
+        delivery: String(stop.delivery),
+        status: stop.status,
+        visitedAt: stop.visitedAt as Date,
+      }));
+    return latestVisitPerClient(visits);
   },
 
   async getLatestPosition(deliveryId: string, user: AuthenticatedUser) {

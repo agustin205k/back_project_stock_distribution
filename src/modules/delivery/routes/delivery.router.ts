@@ -57,6 +57,8 @@ deliveryRouter.get(
   deliveryController.listPositions,
 );
 
+deliveryRouter.get('/:id/previous-visits', deliveryController.listPreviousVisits);
+
 deliveryRouter.get(
   '/:id/positions/latest',
   authorize(UserRole.ADMIN),
