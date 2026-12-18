@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import { Client } from '../../client/models/client.model';
 import type { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
 import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { Delivery } from '../models/delivery.model';
@@ -36,6 +37,10 @@ export const deliveryService = {
   },
 
   createStop: (data: StopData) => DeliveryStop.create(data),
+  findClientById: (clientId: string) => Client.findById(clientId),
+  findStopByClient: (deliveryId: string, clientId: string) =>
+    DeliveryStop.findOne({ delivery: deliveryId, client: clientId }),
+  findLastStop: (deliveryId: string) => DeliveryStop.findOne({ delivery: deliveryId }).sort({ orderIndex: -1 }),
   listStops: (deliveryId: string) =>
     DeliveryStop.find({ delivery: deliveryId }).populate('client').sort({ orderIndex: 1 }),
   // Paradas completadas (visitado o no compró) de los clientes dados, en otros repartos y desde `since`.

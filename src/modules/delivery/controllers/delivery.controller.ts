@@ -34,7 +34,8 @@ export const deliveryController = {
   createStop: async (req: Request, res: Response) => {
     res.status(201).json(
       await deliveryUseCases.createStop(
-        { ...req.body, delivery: String(req.params.id) },
+        // Solo se toma el cliente: el estado, el orden y el pedido no los define quien agrega la parada.
+        { client: req.body.client, delivery: String(req.params.id) },
         req.user as unknown as AuthenticatedUser,
       ),
     );

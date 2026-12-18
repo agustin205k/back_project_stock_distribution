@@ -1,7 +1,7 @@
 import type { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
 import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
-import { BadRequestError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error';
 import type { AuthenticatedUser } from '../../../middleware/jwt.middleware';
 import { deliveryService, type DeliveryData, type StopData } from '../services/delivery.service';
 import { computeDistanceKm } from '../helpers/delivery.helpers';
@@ -51,7 +51,21 @@ export const deliveryUseCases = {
     if (!canAddStops(delivery.status)) {
       throw new BadRequestError('Solo se pueden agregar clientes a repartos planificados o en ruta');
     }
-    return deliveryService.createStop(data);
+
+    const client = await deliveryService.findClientById(String(data.client));
+    if (!client) {
+      throw new NotFoundError('Cliente no encontrado');
+    }
+    if (!client.active) {
+      throw new BadRequestError('El cliente está inactivo');
+    }
+    if (await deliveryService.findStopByClient(String(data.delivery), String(data.client))) {
+      throw new ConflictError('El cliente ya está en este reparto');
+    }
+
+    // La parada nueva va al final de la ruta planificada.
+    const last = await deliveryService.findLastStop(String(data.delivery));
+    return deliveryService.createStop({ ...data, orderIndex: last ? last.orderIndex + 1 : 0 });
   },
 
   async listStops(deliveryId: string, user: AuthenticatedUser) {
