@@ -9,6 +9,7 @@ import { UserRole } from '../../../shared/enums/role.enum';
 import { MONTH_PATTERN } from '../../../shared/utils/month.util';
 import { cashRegisterController } from '../controllers/cashRegister.controller';
 import { expenseController } from '../controllers/expense.controller';
+import { monthlyResultController } from '../controllers/monthlyResult.controller';
 
 const settlementRouter = Router();
 
@@ -88,5 +89,9 @@ settlementRouter.post(
 );
 
 settlementRouter.post('/expenses/:id/cancel', idParam, validate, expenseController.cancel);
+
+// ---------- Resultado del mes ----------
+
+settlementRouter.get('/results', monthQuery, validate, monthlyResultController.get);
 
 export { settlementRouter };

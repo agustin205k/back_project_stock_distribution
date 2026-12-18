@@ -30,6 +30,15 @@ export const saleService = {
       .select('items total paid paymentMethod')
       .lean<RegisterSaleData[]>(),
 
+  /** Pesos vendidos desde `from` (incluido) hasta `to` (excluido). */
+  async totalBetween(from: Date, to: Date) {
+    const [result] = await Sale.aggregate<{ total: number }>([
+      { $match: { createdAt: { $gte: from, $lt: to } } },
+      { $group: { _id: null, total: { $sum: '$total' } } },
+    ]);
+    return result?.total ?? 0;
+  },
+
   /** Solo los datos de la venta que usa la cuenta corriente del cliente. */
   listByClient: (client: string) =>
     Sale.find({ client })
