@@ -39,5 +39,9 @@ export const productService = {
       { new: true, runValidators: true },
     ).populate('container'),
 
+  /** Suma unidades al stock de forma atómica. Devuelve null si el producto no existe. */
+  addStock: (id: string, quantity: number) =>
+    Product.findByIdAndUpdate(id, { $inc: { stock: quantity } }, { new: true }),
+
   remove: (id: string) => Product.findByIdAndDelete(id),
 };
