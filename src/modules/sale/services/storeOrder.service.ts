@@ -1,5 +1,6 @@
 import { BadRequestError } from '../../../shared/errors/app.error';
 import { OrderStatus } from '../../../shared/enums/orderStatus.enum';
+import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 import { Product } from '../../product/models/product.model';
 import { Order } from '../models/order.model';
 
@@ -15,6 +16,7 @@ export interface PublicOrderInput {
   lat?: number;
   lng?: number;
   note?: string;
+  paymentMethod?: PaymentMethod;
   items: PublicOrderItemInput[];
 }
 
@@ -64,6 +66,7 @@ export const storeOrderService = {
       lat: input.lat,
       lng: input.lng,
       note: input.note,
+      paymentMethod: input.paymentMethod ?? PaymentMethod.EFECTIVO,
       items: orderItems,
       total,
       status: OrderStatus.PENDIENTE,
