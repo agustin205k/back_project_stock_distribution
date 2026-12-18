@@ -3,8 +3,10 @@ import { body, param } from 'express-validator';
 import { authorize } from '../../../middleware/authorize.middleware';
 import { authenticate } from '../../../middleware/jwt.middleware';
 import { validate } from '../../../middleware/validator.middleware';
+import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
 import { clientController } from '../controllers/client.controller';
+import { clientAccountController } from '../controllers/clientAccount.controller';
 
 const clientRouter = Router();
 
@@ -54,6 +56,29 @@ clientRouter.delete(
   idParam,
   validate,
   clientController.remove,
+);
+
+// ---------- Cuenta corriente ----------
+
+clientRouter.post(
+  '/:id/movements',
+  authorize(UserRole.ADMIN),
+  idParam,
+  body('type').isIn(['cargo', 'pago']).withMessage('Tipo inválido'),
+  body('amount')
+    .isFloat({ min: 0.01, max: 100_000_000 })
+    .withMessage('El importe debe ser mayor a 0')
+    .bail()
+    .isDecimal({ decimal_digits: '0,2' })
+    .withMessage('El importe puede tener hasta 2 decimales')
+    .toFloat(),
+  body('paymentMethod')
+    .if(body('type').equals('pago'))
+    .isIn([PaymentMethod.EFECTIVO, PaymentMethod.TRANSFERENCIA])
+    .withMessage('Medio de pago inválido'),
+  body('note').optional().isString().trim().isLength({ max: 200 }).withMessage('Nota inválida'),
+  validate,
+  clientAccountController.registerMovement,
 );
 
 export { clientRouter };
