@@ -18,7 +18,10 @@ export interface OrderData {
 }
 
 export const orderService = {
-  create: (data: OrderData) => Order.create(data),
+  create: (data: OrderData) => {
+    const total = data.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    return Order.create({ ...data, total });
+  },
   list: () => Order.find().populate('client').populate('items.product').sort({ createdAt: -1 }),
   findById: (id: string) =>
     Order.findById(id).populate('client').populate('items.product'),
