@@ -19,6 +19,21 @@ export const supplierMovementService = {
   listBySupplier: (supplier: string) =>
     SupplierMovementModel.find({ supplier }).sort({ date: -1 }).limit(200),
 
+  /** Centavos pagados en efectivo desde `from` (incluido) hasta `to` (excluido). */
+  async cashPaymentsCentsBetween(from: Date, to: Date) {
+    const [result] = await SupplierMovementModel.aggregate<{ total: number }>([
+      {
+        $match: {
+          type: 'pago',
+          paymentMethod: PaymentMethod.EFECTIVO,
+          date: { $gte: from, $lt: to },
+        },
+      },
+      { $group: { _id: null, total: { $sum: '$amountCents' } } },
+    ]);
+    return result?.total ?? 0;
+  },
+
   /** Total de cargos y de pagos, sumado en la base sobre todos los movimientos. */
   totalsBySupplier: (supplier: string) =>
     SupplierMovementModel.aggregate<MovementTotal>([
