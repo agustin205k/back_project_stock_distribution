@@ -4,6 +4,7 @@ import { authorize } from '../../../middleware/authorize.middleware';
 import { authenticate } from '../../../middleware/jwt.middleware';
 import { validate } from '../../../middleware/validator.middleware';
 import { OrderStatus } from '../../../shared/enums/orderStatus.enum';
+import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
 import { orderController } from '../controllers/order.controller';
 
@@ -17,6 +18,10 @@ orderRouter.get('/:id', orderController.get);
 orderRouter.post(
   '/',
   body('items').isArray({ min: 1 }).withMessage('El pedido debe tener al menos un producto'),
+  body('paymentMethod')
+    .optional({ values: 'falsy' })
+    .isIn([PaymentMethod.EFECTIVO, PaymentMethod.TRANSFERENCIA])
+    .withMessage('Método de pago inválido'),
   validate,
   orderController.create,
 );
