@@ -3,6 +3,9 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+// Dentro de connection.transaction() cada operación usa la sesión sin pasarla a mano.
+mongoose.set('transactionAsyncLocalStorage', true);
+
 async function connectDb() {
   const mongoUri = process.env.MONGO_URI;
 
