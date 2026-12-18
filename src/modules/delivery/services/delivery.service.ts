@@ -49,5 +49,7 @@ export const deliveryService = {
     GpsPosition.create({ delivery, lat, lng, speed }),
   listPositions: (deliveryId: string, limit: number) =>
     GpsPosition.find({ delivery: deliveryId }).sort({ at: 1 }).limit(limit),
+  findLatestPosition: (deliveryId: string) =>
+    GpsPosition.findOne({ delivery: deliveryId }).sort({ at: -1 }).select("lat lng speed at"),
   listAllPositions: (deliveryId: string) => GpsPosition.find({ delivery: deliveryId }).sort({ at: 1 }),
 };

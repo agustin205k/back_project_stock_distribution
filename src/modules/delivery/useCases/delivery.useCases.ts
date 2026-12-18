@@ -66,4 +66,9 @@ export const deliveryUseCases = {
     await assertCanAccessDelivery(deliveryId, user);
     return deliveryService.listPositions(deliveryId, limit);
   },
+
+  async getLatestPosition(deliveryId: string, user: AuthenticatedUser) {
+    await assertCanAccessDelivery(deliveryId, user);
+    return deliveryService.findLatestPosition(deliveryId);
+  },
 };

@@ -57,6 +57,12 @@ deliveryRouter.get(
   deliveryController.listPositions,
 );
 
+deliveryRouter.get(
+  '/:id/positions/latest',
+  authorize(UserRole.ADMIN),
+  deliveryController.getLatestPosition,
+);
+
 deliveryRouter.post(
   '/:id/positions',
   authorize(UserRole.ADMIN, UserRole.REPARTIDOR),

@@ -69,4 +69,8 @@ export const deliveryController = {
       await deliveryUseCases.listPositions(String(req.params.id), req.user as unknown as AuthenticatedUser, limit),
     );
   },
+
+  getLatestPosition: async (req: Request, res: Response) => {
+    res.json(await deliveryUseCases.getLatestPosition(String(req.params.id), req.user as unknown as AuthenticatedUser));
+  },
 };
