@@ -1,6 +1,13 @@
 import { Schema, model, type Types } from 'mongoose';
 import { ProductCategory } from '../../../shared/enums/productCategory.enum';
 
+export interface IPriceChange {
+  price: number;
+  previousPrice: number | null;
+  changedAt: Date;
+  changedBy?: Types.ObjectId | string | null;
+}
+
 export interface IProduct {
   name: string;
   category: ProductCategory;
@@ -11,7 +18,18 @@ export interface IProduct {
   container?: Types.ObjectId | null;
   visibleInStore: boolean;
   active: boolean;
+  priceHistory: IPriceChange[];
 }
+
+const priceChangeSchema = new Schema<IPriceChange>(
+  {
+    price: { type: Number, required: true, min: 0 },
+    previousPrice: { type: Number, default: null },
+    changedAt: { type: Date, default: Date.now },
+    changedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  },
+  { _id: false },
+);
 
 const productSchema = new Schema<IProduct>(
   {
@@ -24,6 +42,7 @@ const productSchema = new Schema<IProduct>(
     container: { type: Schema.Types.ObjectId, ref: 'Container', default: null },
     visibleInStore: { type: Boolean, default: true },
     active: { type: Boolean, default: true },
+    priceHistory: { type: [priceChangeSchema], default: [] },
   },
   { timestamps: true },
 );
