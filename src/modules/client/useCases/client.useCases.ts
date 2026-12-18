@@ -1,6 +1,7 @@
-import { NotFoundError } from '../../../shared/errors/app.error';
+import { ConflictError, NotFoundError } from '../../../shared/errors/app.error';
 import { clientService, type ClientData } from '../services/client.service';
 import { zoneService } from '../services/zone.service';
+import { clientAccountUseCases } from './clientAccount.useCases';
 
 async function ensureZoneExists(zone: ClientData['zone']) {
   if (zone && !(await zoneService.findById(String(zone)))) {
@@ -34,6 +35,9 @@ export const clientUseCases = {
   },
 
   async remove(id: string) {
+    if ((await clientAccountUseCases.getBalance(id)) !== 0) {
+      throw new ConflictError('No se puede borrar: el cliente tiene saldo en su cuenta corriente');
+    }
     const client = await clientService.remove(id);
     if (!client) {
       throw new NotFoundError('Cliente no encontrado');

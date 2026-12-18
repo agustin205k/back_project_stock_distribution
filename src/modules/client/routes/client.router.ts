@@ -30,6 +30,8 @@ const optionalFieldValidators = [
 ];
 
 clientRouter.get('/', clientController.list);
+// Va antes de '/:id' para que 'accounts' no se tome como un id.
+clientRouter.get('/accounts', authorize(UserRole.ADMIN), clientAccountController.list);
 clientRouter.get('/:id', idParam, validate, clientController.get);
 
 clientRouter.post(
@@ -59,6 +61,14 @@ clientRouter.delete(
 );
 
 // ---------- Cuenta corriente ----------
+
+clientRouter.get(
+  '/:id/account',
+  authorize(UserRole.ADMIN),
+  idParam,
+  validate,
+  clientAccountController.get,
+);
 
 clientRouter.post(
   '/:id/movements',

@@ -2,6 +2,14 @@ import type { Request, Response } from 'express';
 import { clientAccountUseCases } from '../useCases/clientAccount.useCases';
 
 export const clientAccountController = {
+  list: async (_req: Request, res: Response) => {
+    res.json(await clientAccountUseCases.listAccounts());
+  },
+
+  get: async (req: Request, res: Response) => {
+    res.json(await clientAccountUseCases.getAccount(String(req.params.id)));
+  },
+
   registerMovement: async (req: Request, res: Response) => {
     const { type, amount, paymentMethod, note } = req.body;
     res.status(201).json(
