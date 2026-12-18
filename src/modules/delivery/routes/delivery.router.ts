@@ -58,6 +58,7 @@ deliveryRouter.get(
 );
 
 deliveryRouter.get('/:id/previous-visits', deliveryController.listPreviousVisits);
+deliveryRouter.get('/:id/client-orders', deliveryController.listClientOrders);
 
 deliveryRouter.get(
   '/:id/positions/latest',

@@ -1,5 +1,7 @@
 import type { Types } from 'mongoose';
 import { Client } from '../../client/models/client.model';
+import { OrderStatus } from '../../../shared/enums/orderStatus.enum';
+import { Order } from '../../sale/models/order.model';
 import type { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
 import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { Delivery } from '../models/delivery.model';
@@ -51,6 +53,11 @@ export const deliveryService = {
       status: { $in: COMPLETED_VISIT_STATUSES },
       visitedAt: { $gte: since },
     }).sort({ visitedAt: -1 }),
+  // Pedidos vinculados a un cliente (no anulados) desde `since`. Solo lectura: no modifica el módulo de ventas.
+  findOrdersByClients: (clientIds: string[], since: Date) =>
+    Order.find({ client: { $in: clientIds }, status: { $ne: OrderStatus.ANULADO }, createdAt: { $gte: since } })
+      .select("client createdAt")
+      .lean<{ client: unknown; createdAt: Date }[]>(),
   findStopById: (stopId: string) => DeliveryStop.findById(stopId),
   updateStopStatus: (stopId: string, status: StopStatus) =>
     DeliveryStop.findByIdAndUpdate(

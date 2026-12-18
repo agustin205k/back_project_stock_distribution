@@ -87,6 +87,20 @@ export const deliveryController = {
     );
   },
 
+  listClientOrders: async (req: Request, res: Response) => {
+    const clientIds = parseClientIds(req.query.clients);
+    if (clientIds === null) {
+      throw new BadRequestError('Lista de clientes inválida');
+    }
+    res.json(
+      await deliveryUseCases.listClientOrders(
+        String(req.params.id),
+        req.user as unknown as AuthenticatedUser,
+        clientIds,
+      ),
+    );
+  },
+
   getLatestPosition: async (req: Request, res: Response) => {
     res.json(await deliveryUseCases.getLatestPosition(String(req.params.id), req.user as unknown as AuthenticatedUser));
   },

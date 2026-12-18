@@ -10,6 +10,7 @@ import {
   lookbackStart,
   MAX_CLIENT_IDS,
   parseClientIds,
+  summarizeOrdersByClient,
 } from './clientStatus.helpers';
 
 const ID_A = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -65,6 +66,28 @@ describe('latestVisitPerClient', () => {
 
   it('returns an empty list when there are no visits', () => {
     assert.deepEqual(latestVisitPerClient([]), []);
+  });
+});
+
+describe('summarizeOrdersByClient', () => {
+  it('counts orders per client and keeps the date of the latest one', () => {
+    const orders = [
+      { client: ID_A, createdAt: new Date('2026-12-10T10:00:00.000Z') },
+      { client: ID_B, createdAt: new Date('2026-12-17T10:00:00.000Z') },
+      { client: ID_A, createdAt: new Date('2026-12-14T10:00:00.000Z') },
+    ];
+    assert.deepEqual(summarizeOrdersByClient(orders), [
+      { client: ID_B, count: 1, lastOrderAt: new Date('2026-12-17T10:00:00.000Z') },
+      { client: ID_A, count: 2, lastOrderAt: new Date('2026-12-14T10:00:00.000Z') },
+    ]);
+  });
+
+  it('ignores orders that are not linked to a client (public store orders)', () => {
+    const orders = [
+      { client: null, createdAt: new Date('2026-12-10T10:00:00.000Z') },
+      { createdAt: new Date('2026-12-11T10:00:00.000Z') },
+    ];
+    assert.deepEqual(summarizeOrdersByClient(orders), []);
   });
 });
 

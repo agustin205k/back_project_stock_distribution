@@ -5,7 +5,13 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '.
 import type { AuthenticatedUser } from '../../../middleware/jwt.middleware';
 import { deliveryService, type DeliveryData, type StopData } from '../services/delivery.service';
 import { computeDistanceKm } from '../helpers/delivery.helpers';
-import { canAddStops, isVisitOnOtherDay, latestVisitPerClient, lookbackStart } from '../helpers/clientStatus.helpers';
+import {
+  canAddStops,
+  isVisitOnOtherDay,
+  latestVisitPerClient,
+  lookbackStart,
+  summarizeOrdersByClient,
+} from '../helpers/clientStatus.helpers';
 
 const ownFilter = (user: AuthenticatedUser) => (user.role === UserRole.ADMIN ? {} : { driver: user.id });
 
@@ -107,6 +113,16 @@ export const deliveryUseCases = {
         visitedAt: stop.visitedAt as Date,
       }));
     return latestVisitPerClient(visits);
+  },
+
+  // Pedidos (no anulados) de cada cliente en los últimos 14 días. Los pedidos de la tienda pública no
+  // tienen cliente vinculado y por eso no se cuentan.
+  async listClientOrders(deliveryId: string, user: AuthenticatedUser, requested?: string[]) {
+    await assertCanAccessDelivery(deliveryId, user);
+    const clientIds = await resolveClientIds(deliveryId, requested);
+    if (clientIds.length === 0) return [];
+    const orders = await deliveryService.findOrdersByClients(clientIds, lookbackStart());
+    return summarizeOrdersByClient(orders as { client: { toString(): string }; createdAt: Date }[]);
   },
 
   async getLatestPosition(deliveryId: string, user: AuthenticatedUser) {

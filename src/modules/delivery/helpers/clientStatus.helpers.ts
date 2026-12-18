@@ -36,6 +36,31 @@ export const latestVisitPerClient = <T extends { client: string; visitedAt: Date
   return [...latest.values()].sort((a, b) => b.visitedAt.getTime() - a.visitedAt.getTime());
 };
 
+export interface ClientOrderSummary {
+  client: string;
+  count: number;
+  lastOrderAt: Date;
+}
+
+// Agrupa pedidos por cliente: cantidad y fecha del último. Ignora los pedidos sin cliente.
+export const summarizeOrdersByClient = (
+  orders: { client?: { toString(): string } | null; createdAt: Date }[],
+): ClientOrderSummary[] => {
+  const byClient = new Map<string, ClientOrderSummary>();
+  for (const order of orders) {
+    if (!order.client) continue;
+    const client = order.client.toString();
+    const current = byClient.get(client);
+    if (!current) {
+      byClient.set(client, { client, count: 1, lastOrderAt: order.createdAt });
+    } else {
+      current.count += 1;
+      if (order.createdAt.getTime() > current.lastOrderAt.getTime()) current.lastOrderAt = order.createdAt;
+    }
+  }
+  return [...byClient.values()].sort((a, b) => b.lastOrderAt.getTime() - a.lastOrderAt.getTime());
+};
+
 // Solo se pueden agregar clientes a un reparto que todavía no terminó.
 export const canAddStops = (status: DeliveryStatus): boolean =>
   status === DeliveryStatus.PLANIFICADO || status === DeliveryStatus.EN_RUTA;
