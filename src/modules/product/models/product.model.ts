@@ -8,6 +8,11 @@ export interface IPriceChange {
   changedBy?: Types.ObjectId | string | null;
 }
 
+export interface IProductImage {
+  url: string;
+  publicId: string;
+}
+
 export interface IProduct {
   name: string;
   category: ProductCategory;
@@ -18,6 +23,7 @@ export interface IProduct {
   container?: Types.ObjectId | null;
   visibleInStore: boolean;
   active: boolean;
+  image?: IProductImage | null;
   priceHistory: IPriceChange[];
 }
 
@@ -27,6 +33,14 @@ const priceChangeSchema = new Schema<IPriceChange>(
     previousPrice: { type: Number, default: null },
     changedAt: { type: Date, default: Date.now },
     changedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+  },
+  { _id: false },
+);
+
+const productImageSchema = new Schema<IProductImage>(
+  {
+    url: { type: String, required: true },
+    publicId: { type: String, required: true },
   },
   { _id: false },
 );
@@ -42,6 +56,8 @@ const productSchema = new Schema<IProduct>(
     container: { type: Schema.Types.ObjectId, ref: 'Container', default: null },
     visibleInStore: { type: Boolean, default: true },
     active: { type: Boolean, default: true },
+    // Imagen en Cloudinary. Solo la cambian los casos de uso, nunca el body directo.
+    image: { type: productImageSchema, default: null },
     priceHistory: { type: [priceChangeSchema], default: [] },
   },
   { timestamps: true },

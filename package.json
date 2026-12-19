@@ -11,7 +11,9 @@
     "seed": "tsx src/scripts/seedUsers.script.ts",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "backup": "tsx src/scripts/backup.script.ts",
-    "restore": "tsx src/scripts/restore.script.ts"
+    "restore": "tsx src/scripts/restore.script.ts",
+    "cloudinary:check": "tsx src/scripts/checkCloudinary.script.ts",
+    "images:cleanup": "tsx src/scripts/cleanupImages.script.ts"
   },
   "keywords": [],
   "author": "",

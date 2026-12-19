@@ -15,11 +15,16 @@ export const productController = {
   },
 
   create: async (req: Request, res: Response) => {
-    res.status(201).json(await productUseCases.create(req.body, req.user?.id));
+    res.status(201).json(await productUseCases.create(req.body, req.user?.id, req.file));
   },
 
   update: async (req: Request, res: Response) => {
-    res.json(await productUseCases.update(String(req.params.id), req.body, req.user?.id));
+    res.json(
+      await productUseCases.update(String(req.params.id), req.body, req.user?.id, {
+        file: req.file,
+        removeImage: req.body.removeImage === true,
+      }),
+    );
   },
 
   updatePrice: async (req: Request, res: Response) => {

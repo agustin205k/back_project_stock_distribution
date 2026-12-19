@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import { ProductCategory } from '../../../shared/enums/productCategory.enum';
-import { Product, type IPriceChange } from '../models/product.model';
+import { Product, type IPriceChange, type IProductImage } from '../models/product.model';
 
 export interface ProductData {
   name: string;
@@ -12,6 +12,7 @@ export interface ProductData {
   container?: Types.ObjectId | string | null;
   visibleInStore?: boolean;
   active?: boolean;
+  image?: IProductImage | null;
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
