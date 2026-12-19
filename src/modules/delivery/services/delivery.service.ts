@@ -38,6 +38,16 @@ export const deliveryService = {
     return Delivery.findByIdAndUpdate(id, update, { new: true, runValidators: true });
   },
 
+  /** Cantidad de paradas por estado de los repartos con fecha entre `from` y `to` (excluido). */
+  async countStopsByStatus(from: Date, to: Date) {
+    const deliveries = await Delivery.distinct('_id', { date: { $gte: from, $lt: to } });
+    return DeliveryStop.aggregate<{ status: StopStatus; count: number }>([
+      { $match: { delivery: { $in: deliveries } } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+      { $project: { _id: 0, status: '$_id', count: 1 } },
+    ]);
+  },
+
   createStop: (data: StopData) => DeliveryStop.create(data),
   findClientById: (clientId: string) => Client.findById(clientId),
   findStopByClient: (deliveryId: string, clientId: string) =>
