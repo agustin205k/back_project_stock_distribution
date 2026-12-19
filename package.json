@@ -8,7 +8,9 @@
     "build": "tsc",
     "start": "node dist/main.js",
     "seed": "tsx src/scripts/seedUsers.script.ts",
-    "test": "node --import tsx --test \"src/**/*.test.ts\""
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "backup": "tsx src/scripts/backup.script.ts",
+    "restore": "tsx src/scripts/restore.script.ts"
   },
   "keywords": [],
   "author": "",
@@ -33,5 +35,8 @@
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "5.7.3"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
