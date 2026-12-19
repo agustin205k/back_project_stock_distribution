@@ -27,6 +27,11 @@ app.disable('x-powered-by');
 app.use(express.json());
 app.use(cors({ origin: parseAllowedOrigins(process.env.CORS_ORIGIN) }));
 
+// Rutas públicas que no necesitan la base: responden aunque MongoDB no esté disponible.
+app.get('/', (_req, res) => {
+  res.json({ name: 'Azahares API', status: 'ok' });
+});
+
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
@@ -57,6 +62,11 @@ app.use('/settlements', settlementRouter);
 app.use('/suppliers', supplierRouter);
 app.use('/purchases', purchaseRouter);
 app.use('/reports', reportRouter);
+
+// Cualquier ruta que no exista responde 404 en JSON (en vez del HTML de Express).
+app.use((_req: Request, res: Response) => {
+  res.status(404).json({ message: 'Ruta no encontrada' });
+});
 
 app.use(errorHandler);
 
