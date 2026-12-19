@@ -36,7 +36,7 @@ deliveryRouter.get('/:id/stops', deliveryController.listStops);
 
 deliveryRouter.post(
   '/:id/stops',
-  authorize(UserRole.ADMIN),
+  authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
   body('client').isMongoId().withMessage('Cliente inválido'),
   validate,
   deliveryController.createStop,
@@ -56,6 +56,9 @@ deliveryRouter.get(
   validate,
   deliveryController.listPositions,
 );
+
+deliveryRouter.get('/:id/previous-visits', deliveryController.listPreviousVisits);
+deliveryRouter.get('/:id/client-orders', deliveryController.listClientOrders);
 
 deliveryRouter.get(
   '/:id/positions/latest',

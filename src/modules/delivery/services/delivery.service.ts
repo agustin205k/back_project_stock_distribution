@@ -1,9 +1,13 @@
 import type { Types } from 'mongoose';
+import { Client } from '../../client/models/client.model';
+import { OrderStatus } from '../../../shared/enums/orderStatus.enum';
+import { Order } from '../../sale/models/order.model';
 import type { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
 import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { Delivery } from '../models/delivery.model';
 import { DeliveryStop } from '../models/deliveryStop.model';
 import { GpsPosition } from '../models/gpsPosition.model';
+import { COMPLETED_VISIT_STATUSES } from '../helpers/visit.helpers';
 import { buildStopStatusUpdate } from '../helpers/visit.helpers';
 
 export interface DeliveryData {
@@ -35,8 +39,25 @@ export const deliveryService = {
   },
 
   createStop: (data: StopData) => DeliveryStop.create(data),
+  findClientById: (clientId: string) => Client.findById(clientId),
+  findStopByClient: (deliveryId: string, clientId: string) =>
+    DeliveryStop.findOne({ delivery: deliveryId, client: clientId }),
+  findLastStop: (deliveryId: string) => DeliveryStop.findOne({ delivery: deliveryId }).sort({ orderIndex: -1 }),
   listStops: (deliveryId: string) =>
     DeliveryStop.find({ delivery: deliveryId }).populate('client').sort({ orderIndex: 1 }),
+  // Paradas completadas (visitado o no compró) de los clientes dados, en otros repartos y desde `since`.
+  findCompletedStops: (clientIds: string[], excludeDeliveryId: string, since: Date) =>
+    DeliveryStop.find({
+      client: { $in: clientIds },
+      delivery: { $ne: excludeDeliveryId },
+      status: { $in: COMPLETED_VISIT_STATUSES },
+      visitedAt: { $gte: since },
+    }).sort({ visitedAt: -1 }),
+  // Pedidos vinculados a un cliente (no anulados) desde `since`. Solo lectura: no modifica el módulo de ventas.
+  findOrdersByClients: (clientIds: string[], since: Date) =>
+    Order.find({ client: { $in: clientIds }, status: { $ne: OrderStatus.ANULADO }, createdAt: { $gte: since } })
+      .select("client createdAt")
+      .lean<{ client: unknown; createdAt: Date }[]>(),
   findStopById: (stopId: string) => DeliveryStop.findById(stopId),
   updateStopStatus: (stopId: string, status: StopStatus) =>
     DeliveryStop.findByIdAndUpdate(
