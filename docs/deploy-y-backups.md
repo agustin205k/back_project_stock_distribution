@@ -22,6 +22,9 @@ Vercel usa como entrada el archivo `src/app.ts`, que exporta la app. `vercel.jso
 fija el preset **Express** (`"framework": "express"`), así no depende de lo que diga
 *Settings → Build and Deployment → Framework Preset*: si quedara en *Other*, Vercel
 lo trataría como sitio estático y fallaría con `No Output Directory named "public"`.
+También fija `"outputDirectory": "dist"`: Vercel corre `pnpm build` (`tsc`) y busca la
+entrada en esa carpeta (`dist/app.js`). Sin ese valor toma el *Output Directory* del
+panel, y si ahí quedó algo como `N/A` falla con `No entrypoint found in output directory`.
 `src/main.ts` queda para desarrollo local (`pnpm dev`) y para hosts tradicionales
 (`pnpm start`).
 
