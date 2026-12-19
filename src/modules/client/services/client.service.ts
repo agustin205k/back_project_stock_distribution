@@ -18,6 +18,6 @@ export const clientService = {
   list: () => Client.find().populate('zone').sort({ name: 1 }),
   findById: (id: string) => Client.findById(id).populate('zone'),
   update: (id: string, data: Partial<ClientData>) =>
-    Client.findByIdAndUpdate(id, data, { new: true, runValidators: true }).populate('zone'),
+    Client.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }).populate('zone'),
   remove: (id: string) => Client.findByIdAndDelete(id),
 };

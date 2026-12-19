@@ -17,7 +17,7 @@ describe('containerService.moveStock', () => {
     const [filter, changes, options] = update.mock.calls[0].arguments as unknown[];
     assert.deepEqual(filter, { _id: 'c1', emptyStock: { $gte: 10 } });
     assert.deepEqual(changes, { $inc: { emptyStock: -10, fullStock: 10 } });
-    assert.deepEqual(options, { new: true });
+    assert.deepEqual(options, { returnDocument: 'after' });
   });
 
   it('protege los dos stocks al cargar el camión', (t) => {

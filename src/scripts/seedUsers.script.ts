@@ -41,7 +41,7 @@ async function seed() {
         role: user.role,
         active: true,
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
     );
     console.log(`Usuario listo: ${user.email} (${user.role})`);
   }

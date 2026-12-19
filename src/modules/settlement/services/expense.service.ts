@@ -37,6 +37,6 @@ export const expenseService = {
     ExpenseModel.findOneAndUpdate(
       { _id: id, cancelledAt: null },
       { $set: { cancelledAt: new Date(), cancelledBy } },
-      { new: true },
+      { returnDocument: 'after' },
     ),
 };

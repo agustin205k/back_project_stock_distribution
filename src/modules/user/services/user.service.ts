@@ -23,9 +23,9 @@ export const userService = {
   findById: (id: string) => User.findById(id),
   list: () => User.find().sort({ createdAt: -1 }),
   update: (id: string, data: UpdateUserData) =>
-    User.findByIdAndUpdate(id, data, { new: true, runValidators: true }),
+    User.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }),
   updatePasswordHash: (id: string, passwordHash: string) =>
-    User.findByIdAndUpdate(id, { passwordHash }, { new: true }),
+    User.findByIdAndUpdate(id, { passwordHash }, { returnDocument: 'after' }),
   deactivate: (id: string) =>
-    User.findByIdAndUpdate(id, { active: false }, { new: true }),
+    User.findByIdAndUpdate(id, { active: false }, { returnDocument: 'after' }),
 };

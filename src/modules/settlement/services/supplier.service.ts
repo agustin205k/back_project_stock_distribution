@@ -23,5 +23,5 @@ export const supplierService = {
     }).collation({ locale: 'es', strength: 2 }),
 
   update: (id: string, data: Partial<SupplierData>) =>
-    SupplierModel.findByIdAndUpdate(id, { $set: data }, { new: true, runValidators: true }),
+    SupplierModel.findByIdAndUpdate(id, { $set: data }, { returnDocument: 'after', runValidators: true }),
 };

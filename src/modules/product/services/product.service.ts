@@ -42,12 +42,12 @@ export const productService = {
     Product.findByIdAndUpdate(
       id,
       priceChange ? { $set: data, $push: { priceHistory: priceChange } } : { $set: data },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).populate('container'),
 
   /** Suma unidades al stock de forma atómica. Devuelve null si el producto no existe. */
   addStock: (id: string, quantity: number) =>
-    Product.findByIdAndUpdate(id, { $inc: { stock: quantity } }, { new: true }),
+    Product.findByIdAndUpdate(id, { $inc: { stock: quantity } }, { returnDocument: 'after' }),
 
   remove: (id: string) => Product.findByIdAndDelete(id),
 };
