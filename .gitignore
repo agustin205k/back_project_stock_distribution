@@ -2,3 +2,5 @@ node_modules/
 dist/
 .env
 Especificación Funcional - App de Gestión de Reparto de Soda y Agua.pdf
+# Copias de seguridad locales (pnpm backup)
+backups/
