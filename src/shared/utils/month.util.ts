@@ -1,5 +1,4 @@
-// Argentina no cambia la hora: siempre UTC-3.
-const ARGENTINA_OFFSET_MS = 3 * 60 * 60 * 1000;
+import { ARGENTINA_OFFSET_MS } from './day.util';
 
 export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 

@@ -1,5 +1,5 @@
 // Argentina no cambia la hora: siempre UTC-3.
-const ARGENTINA_OFFSET_MS = 3 * 60 * 60 * 1000;
+export const ARGENTINA_OFFSET_MS = 3 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface DayRange {
