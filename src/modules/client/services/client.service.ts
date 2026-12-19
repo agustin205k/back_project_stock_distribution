@@ -1,1 +1,23 @@
-export {};
+import type { Types } from 'mongoose';
+import { Client } from '../models/client.model';
+
+export interface ClientData {
+  name: string;
+  phone?: string;
+  address?: string;
+  lat?: number;
+  lng?: number;
+  zone?: Types.ObjectId | string | null;
+  creditLimit?: number;
+  notes?: string;
+  active?: boolean;
+}
+
+export const clientService = {
+  create: (data: ClientData) => Client.create(data),
+  list: () => Client.find().populate('zone').sort({ name: 1 }),
+  findById: (id: string) => Client.findById(id).populate('zone'),
+  update: (id: string, data: Partial<ClientData>) =>
+    Client.findByIdAndUpdate(id, data, { new: true, runValidators: true }).populate('zone'),
+  remove: (id: string) => Client.findByIdAndDelete(id),
+};

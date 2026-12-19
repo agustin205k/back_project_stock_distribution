@@ -1,11 +1,32 @@
-import { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import mongoose from 'mongoose';
+import { AppError } from '../shared/errors/app.error';
 
 const errorHandler = (
   error: unknown,
-  req: Request,
+  _req: Request,
   res: Response,
-  next: NextFunction,
+  _next: NextFunction,
 ) => {
+  if (error instanceof AppError) {
+    return res.status(error.statusCode).json({
+      message: error.message,
+      code: error.code,
+      details: error.details,
+    });
+  }
+
+  if (error instanceof mongoose.Error.ValidationError) {
+    return res.status(422).json({
+      message: 'Datos inválidos',
+      details: Object.values(error.errors).map((item) => item.message),
+    });
+  }
+
+  if (typeof error === 'object' && error !== null && (error as { code?: number }).code === 11000) {
+    return res.status(409).json({ message: 'Ese valor ya está registrado' });
+  }
+
   console.error(error);
   res.status(500).json({ message: 'Error interno del servidor' });
 };

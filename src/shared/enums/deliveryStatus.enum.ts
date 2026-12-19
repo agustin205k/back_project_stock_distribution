@@ -1,0 +1,6 @@
+export enum DeliveryStatus {
+  PLANIFICADO = 'PLANIFICADO',
+  EN_RUTA = 'EN_RUTA',
+  FINALIZADO = 'FINALIZADO',
+  RENDIDO = 'RENDIDO',
+}
