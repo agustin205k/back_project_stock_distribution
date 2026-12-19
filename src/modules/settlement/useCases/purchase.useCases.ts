@@ -1,4 +1,5 @@
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
+import { transactionRunner } from '../../../shared/utils/transaction.util';
 import { inventoryService, supplyService } from '../../inventory/services/inventory.service';
 import { containerService } from '../../product/services/container.service';
 import { productService } from '../../product/services/product.service';
@@ -56,7 +57,7 @@ export const purchaseUseCases = {
       throw new BadRequestError('El proveedor está inactivo');
     }
 
-    return purchaseService.inTransaction(async () => {
+    return transactionRunner.run(async () => {
       // En serie: MongoDB no admite operaciones en paralelo dentro de una transacción.
       const purchased: PurchaseItem[] = [];
       for (const { articleType, article, quantity, unitCostCents } of items) {

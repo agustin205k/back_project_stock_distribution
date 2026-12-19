@@ -1,4 +1,4 @@
-import type { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
+import { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
 import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error';
@@ -43,7 +43,14 @@ export const deliveryUseCases = {
   },
 
   async updateStatus(id: string, status: DeliveryStatus, user: AuthenticatedUser) {
-    await assertCanAccessDelivery(id, user);
+    const delivery = await assertCanAccessDelivery(id, user);
+    // RENDIDO lo pone solo el cierre de caja, que también devuelve el camión al stock.
+    if (status === DeliveryStatus.RENDIDO) {
+      throw new BadRequestError('El reparto queda rendido al cerrar su caja');
+    }
+    if (delivery.status === DeliveryStatus.RENDIDO) {
+      throw new ConflictError('El reparto ya fue rendido y no se puede cambiar');
+    }
     let distanceKm: number | undefined;
     if (status === 'FINALIZADO') {
       const positions = await deliveryService.listAllPositions(id);

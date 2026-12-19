@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
+import { transactionRunner } from '../../../shared/utils/transaction.util';
 import { inventoryService, supplyService, type MovementData } from '../../inventory/services/inventory.service';
 import { containerService } from '../../product/services/container.service';
 import { productService } from '../../product/services/product.service';
@@ -16,7 +17,7 @@ const WATER = 'w1';
 const USER = 'u1';
 
 /**
- * Simula la base con los tres stocks que toca una compra. `inTransaction`
+ * Simula la base con los tres stocks que toca una compra. `transactionRunner.run`
  * guarda una copia del estado y la restaura si algo falla, igual que una
  * transacción de MongoDB.
  */
@@ -35,7 +36,7 @@ function setupPurchase(t: TestContext, { supplierActive = true } = {}) {
     if (id !== SUPPLIER) throw new NotFoundError('Proveedor no encontrado');
     return { _id: SUPPLIER, name: 'Aguas del Norte', isActive: supplierActive } as never;
   });
-  t.mock.method(purchaseService, 'inTransaction', async (work: () => Promise<unknown>) => {
+  t.mock.method(transactionRunner, 'run', async (work: () => Promise<unknown>) => {
     const snapshot = clone();
     try {
       return await work();
