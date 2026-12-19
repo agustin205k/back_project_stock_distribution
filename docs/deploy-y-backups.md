@@ -18,9 +18,12 @@ paneles de Vercel, MongoDB Atlas y GitHub.
 
 ## 2. Backend en Vercel
 
-Vercel detecta Express automáticamente por el archivo `src/app.ts`, que exporta la
-app. No hace falta `vercel.json` ni comando de build. `src/main.ts` queda para
-desarrollo local (`pnpm dev`) y para hosts tradicionales (`pnpm start`).
+Vercel usa como entrada el archivo `src/app.ts`, que exporta la app. `vercel.json`
+fija el preset **Express** (`"framework": "express"`), así no depende de lo que diga
+*Settings → Build and Deployment → Framework Preset*: si quedara en *Other*, Vercel
+lo trataría como sitio estático y fallaría con `No Output Directory named "public"`.
+`src/main.ts` queda para desarrollo local (`pnpm dev`) y para hosts tradicionales
+(`pnpm start`).
 
 1. En Vercel: *Add New → Project* e importá el repositorio del **Backend**.
 2. *Environment Variables* (Production):
