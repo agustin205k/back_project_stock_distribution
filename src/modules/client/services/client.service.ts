@@ -5,8 +5,10 @@ export interface ClientData {
   name: string;
   phone?: string;
   address?: string;
-  lat?: number;
-  lng?: number;
+  lat?: number | null;
+  lng?: number | null;
+  municipality?: string | null;
+  department?: string | null;
   zone?: Types.ObjectId | string | null;
   creditLimit?: number;
   notes?: string;
@@ -20,4 +22,5 @@ export const clientService = {
   update: (id: string, data: Partial<ClientData>) =>
     Client.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }).populate('zone'),
   remove: (id: string) => Client.findByIdAndDelete(id),
+  countByZone: (zone: string) => Client.countDocuments({ zone }),
 };

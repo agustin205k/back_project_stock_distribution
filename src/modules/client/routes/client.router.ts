@@ -5,6 +5,7 @@ import { authenticate } from '../../../middleware/jwt.middleware';
 import { validate } from '../../../middleware/validator.middleware';
 import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
+import { MUNICIPALITY_CODES } from '../../department/helpers/department.helpers';
 import { clientController } from '../controllers/client.controller';
 import { clientAccountController } from '../controllers/clientAccount.controller';
 
@@ -18,14 +19,15 @@ const idParam = param('id').isMongoId().withMessage('Id inválido');
 const optionalFieldValidators = [
   body('phone').optional().isString().withMessage('Teléfono inválido'),
   body('address').optional().isString().withMessage('Dirección inválida'),
-  body('lat').optional().isFloat({ min: -90, max: 90 }).withMessage('Latitud inválida').toFloat(),
-  body('lng').optional().isFloat({ min: -180, max: 180 }).withMessage('Longitud inválida').toFloat(),
-  body('zone')
+  body('lat').optional({ values: 'null' }).isFloat({ min: -90, max: 90 }).withMessage('Latitud inválida').toFloat(),
+  body('lng').optional({ values: 'null' }).isFloat({ min: -180, max: 180 }).withMessage('Longitud inválida').toFloat(),
+  body('municipality')
     .optional({ values: 'null' })
-    .isString()
-    .bail()
-    .isMongoId()
-    .withMessage('Zona inválida'),
+    .isIn(MUNICIPALITY_CODES)
+    .withMessage('Municipio inválido'),
+  // Departamento y zona de reparto los calcula el servidor a partir del municipio.
+  body('department').not().exists().withMessage('El departamento se calcula según el municipio'),
+  body('zone').not().exists().withMessage('La zona de reparto se calcula según el municipio'),
   body('creditLimit').optional().isFloat({ min: 0 }).withMessage('Límite inválido').toFloat(),
 ];
 

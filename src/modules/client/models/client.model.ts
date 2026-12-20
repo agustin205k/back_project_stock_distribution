@@ -4,8 +4,13 @@ export interface IClient {
   name: string;
   phone?: string;
   address?: string;
-  lat?: number;
-  lng?: number;
+  lat?: number | null;
+  lng?: number | null;
+  /** Código IGN del municipio o comuna donde está el cliente. */
+  municipality?: string | null;
+  /** Código INDEC del departamento: sale del municipio (o de la ubicación si no tiene). */
+  department?: string | null;
+  /** Configuración de reparto (días) de su municipio. La asigna el servidor. */
   zone?: Types.ObjectId | null;
   creditLimit: number;
   notes?: string;
@@ -19,6 +24,8 @@ const clientSchema = new Schema<IClient>(
     address: { type: String, trim: true },
     lat: { type: Number },
     lng: { type: Number },
+    municipality: { type: String, default: null },
+    department: { type: String, default: null },
     zone: { type: Schema.Types.ObjectId, ref: 'Zone', default: null },
     creditLimit: { type: Number, default: 0, min: 0 },
     notes: { type: String, trim: true },

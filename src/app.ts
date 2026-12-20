@@ -10,6 +10,7 @@ import { storeProductRouter } from './modules/product/routes/storeProduct.router
 import { containerRouter } from './modules/product/routes/container.router';
 import { clientRouter } from './modules/client/routes/client.router';
 import { zoneRouter } from './modules/client/routes/zone.router';
+import { departmentRouter } from './modules/department/routes/department.router';
 import { inventoryRouter } from './modules/inventory/routes/inventory.router';
 import { deliveryRouter } from './modules/delivery/routes/delivery.router';
 import { orderRouter } from './modules/sale/routes/order.router';
@@ -53,6 +54,7 @@ app.use('/store/products', storeProductRouter);
 app.use('/containers', containerRouter);
 app.use('/clients', clientRouter);
 app.use('/zones', zoneRouter);
+app.use('/departments', departmentRouter);
 app.use('/inventory', inventoryRouter);
 app.use('/deliveries', deliveryRouter);
 app.use('/sales/orders', orderRouter);

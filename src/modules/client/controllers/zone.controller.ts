@@ -6,16 +6,14 @@ export const zoneController = {
     res.json(await zoneUseCases.list());
   },
 
-  get: async (req: Request, res: Response) => {
-    res.json(await zoneUseCases.getById(String(req.params.id)));
-  },
-
-  create: async (req: Request, res: Response) => {
-    res.status(201).json(await zoneUseCases.create(req.body));
-  },
-
-  update: async (req: Request, res: Response) => {
-    res.json(await zoneUseCases.update(String(req.params.id), req.body));
+  saveForMunicipality: async (req: Request, res: Response) => {
+    // Solo los campos que llegaron, para no pisar los demás con undefined.
+    const settings = Object.fromEntries(
+      ['deliveryDays', 'color', 'active']
+        .filter((key) => req.body[key] !== undefined)
+        .map((key) => [key, req.body[key]]),
+    );
+    res.json(await zoneUseCases.saveForMunicipality(String(req.params.code), settings));
   },
 
   remove: async (req: Request, res: Response) => {
