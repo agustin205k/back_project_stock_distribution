@@ -8,29 +8,15 @@ export const inventoryController = {
 
   create: async (req: Request, res: Response) => {
     const createdBy = req.user?.id;
-    res.status(201).json(await inventoryUseCases.create({ ...req.body, createdBy }));
-  },
-
-  listSupplies: async (_req: Request, res: Response) => {
-    res.json(await inventoryUseCases.listSupplies());
-  },
-
-  createSupply: async (req: Request, res: Response) => {
-    res.status(201).json(await inventoryUseCases.createSupply(req.body));
-  },
-
-  updateSupply: async (req: Request, res: Response) => {
-    res.json(await inventoryUseCases.updateSupply(String(req.params.id), req.body));
-  },
-
-  loadSupply: async (req: Request, res: Response) => {
-    res.json(
-      await inventoryUseCases.loadSupply(
-        String(req.params.id),
-        Number(req.body.quantity),
-        req.body.reason,
-        req.user?.id,
-      ),
+    const { type, article, quantity, reason } = req.body;
+    res.status(201).json(
+      await inventoryUseCases.createProductMovement({
+        type,
+        article,
+        quantity: Number(quantity),
+        reason,
+        createdBy,
+      }),
     );
   },
 
@@ -64,6 +50,7 @@ export const inventoryController = {
         req.body.action,
         Number(req.body.quantity),
         req.user?.id,
+        Number(req.body.empty ?? 0),
       ),
     );
   },

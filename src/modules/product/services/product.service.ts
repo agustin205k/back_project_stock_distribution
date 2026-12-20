@@ -49,5 +49,24 @@ export const productService = {
   addStock: (id: string, quantity: number) =>
     Product.findByIdAndUpdate(id, { $inc: { stock: quantity } }, { returnDocument: 'after' }),
 
+  /** Descuenta unidades de forma atómica. Devuelve null si el producto no existe o no alcanza. */
+  removeStock: (id: string, quantity: number) =>
+    Product.findOneAndUpdate(
+      { _id: id, stock: { $gte: quantity } },
+      { $inc: { stock: -quantity } },
+      { returnDocument: 'after' },
+    ),
+
+  /**
+   * Deja el stock en `value` solo si sigue valiendo `expected`; si otro movimiento lo cambió
+   * en el medio devuelve null y no pisa nada.
+   */
+  setStock: (id: string, expected: number, value: number) =>
+    Product.findOneAndUpdate(
+      { _id: id, stock: expected },
+      { $set: { stock: value } },
+      { returnDocument: 'after' },
+    ),
+
   remove: (id: string) => Product.findByIdAndDelete(id),
 };

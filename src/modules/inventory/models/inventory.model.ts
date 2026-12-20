@@ -1,14 +1,13 @@
 import { Schema, model, type Types } from 'mongoose';
 
 export type MovementType = 'ingreso' | 'egreso' | 'ajuste';
-export type ArticleType = 'product' | 'container' | 'supply';
+export type ArticleType = 'product' | 'container';
 /** Stock del envase afectado por el movimiento (solo para articleType 'container'). */
 export type ContainerStockKind = 'vacio' | 'lleno' | 'camion';
 
 const ARTICLE_MODELS: Record<ArticleType, string> = {
   product: 'Product',
   container: 'Container',
-  supply: 'Supply',
 };
 
 export interface IInventoryMovement {

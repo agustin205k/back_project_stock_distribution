@@ -10,7 +10,6 @@ export interface ContainerData {
   name: string;
   type?: ContainerType;
   capacityLiters: number;
-  gasPerUnit?: number;
   emptyStock?: number;
   fullStock?: number;
   truckStock?: number;

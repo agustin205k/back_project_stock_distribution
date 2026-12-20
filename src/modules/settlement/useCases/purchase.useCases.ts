@@ -1,6 +1,6 @@
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
 import { transactionRunner } from '../../../shared/utils/transaction.util';
-import { inventoryService, supplyService } from '../../inventory/services/inventory.service';
+import { inventoryService } from '../../inventory/services/inventory.service';
 import { containerService } from '../../product/services/container.service';
 import { productService } from '../../product/services/product.service';
 import {
@@ -28,8 +28,6 @@ function addStock({ articleType, article, quantity }: PurchaseItemInput) {
     case 'container':
       // Los envases se compran vacíos; pasan a llenos con el llenado.
       return containerService.moveStock(article, { emptyStock: quantity });
-    case 'supply':
-      return supplyService.adjustStock(article, quantity);
   }
 }
 

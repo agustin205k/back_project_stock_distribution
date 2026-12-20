@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
 import { transactionRunner } from '../../../shared/utils/transaction.util';
-import { inventoryService, supplyService, type MovementData } from '../../inventory/services/inventory.service';
+import { inventoryService, type MovementData } from '../../inventory/services/inventory.service';
 import { containerService } from '../../product/services/container.service';
 import { productService } from '../../product/services/product.service';
 import { purchaseService } from '../services/purchase.service';
@@ -13,7 +13,6 @@ import { supplierUseCases } from './supplier.useCases';
 const SUPPLIER = 'sup1';
 const PRODUCT = 'p1';
 const CONTAINER = 'c1';
-const WATER = 'w1';
 const USER = 'u1';
 
 /**
@@ -25,7 +24,6 @@ function setupPurchase(t: TestContext, { supplierActive = true } = {}) {
   let state = {
     productStock: 10,
     emptyStock: 5,
-    water: 100,
     purchases: [] as unknown[],
     movements: [] as MovementData[],
     supplierCharges: [] as Array<{ amountCents: number }>,
@@ -55,11 +53,6 @@ function setupPurchase(t: TestContext, { supplierActive = true } = {}) {
     state.emptyStock += changes.emptyStock ?? 0;
     return { _id: id, name: 'Sifón', emptyStock: state.emptyStock } as never;
   });
-  t.mock.method(supplyService, 'adjustStock', async (id: unknown, delta: number) => {
-    if (id !== WATER) return null as never;
-    state.water += delta;
-    return { _id: id, name: 'Agua', stock: state.water } as never;
-  });
   t.mock.method(purchaseService, 'create', async (data: unknown) => {
     const purchase = { _id: `compra${state.purchases.length + 1}`, ...(data as object) };
     state.purchases.push(purchase);
@@ -78,7 +71,7 @@ function setupPurchase(t: TestContext, { supplierActive = true } = {}) {
 }
 
 describe('Compras: ingreso de stock', () => {
-  it('suma cada artículo a su stock: productos, envases vacíos e insumos', async (t) => {
+  it('suma cada artículo a su stock: productos y envases vacíos', async (t) => {
     const db = setupPurchase(t);
 
     await purchaseUseCases.create(
@@ -87,7 +80,6 @@ describe('Compras: ingreso de stock', () => {
         items: [
           { articleType: 'product', article: PRODUCT, quantity: 5, unitCostCents: 200000 },
           { articleType: 'container', article: CONTAINER, quantity: 10, unitCostCents: 50000 },
-          { articleType: 'supply', article: WATER, quantity: 100.5, unitCostCents: 100 },
         ],
       },
       USER,
@@ -96,7 +88,6 @@ describe('Compras: ingreso de stock', () => {
     const state = db.state();
     assert.equal(state.productStock, 15);
     assert.equal(state.emptyStock, 15);
-    assert.equal(state.water, 200.5);
   });
 
   it('deja un movimiento de ingreso por artículo, con los envases como vacíos', async (t) => {
@@ -130,16 +121,16 @@ describe('Compras: ingreso de stock', () => {
         supplier: SUPPLIER,
         items: [
           { articleType: 'product', article: PRODUCT, quantity: 5, unitCostCents: 200000 },
-          { articleType: 'supply', article: WATER, quantity: 100.5, unitCostCents: 100 },
+          { articleType: 'container', article: CONTAINER, quantity: 4, unitCostCents: 2500 },
         ],
       },
       USER,
     );
 
-    // 5 x $2000 + 100,5 x $1 = $10.100,50
+    // 5 x $2000 + 4 x $25 = $10.100
     assert.deepEqual(
       db.state().supplierCharges.map((c) => c.amountCents),
-      [1010050],
+      [1010000],
     );
   });
 
