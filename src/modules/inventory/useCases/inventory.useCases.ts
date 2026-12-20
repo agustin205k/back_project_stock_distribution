@@ -1,7 +1,6 @@
 import type { Types } from 'mongoose';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
 import { containerService } from '../../product/services/container.service';
-import { calculateFillingConsumption } from '../helpers/inventory.helpers';
 import { SUPPLY_UNITS, type SupplyKind } from '../models/supply.model';
 import {
   inventoryService,
@@ -100,8 +99,8 @@ export const inventoryUseCases = {
   },
 
   /**
-   * Llenado de envases: pasa unidades de vacíos a llenos y descuenta
-   * el agua (capacidad x cantidad) y el gas (gasPerUnit x cantidad) usados.
+   * Llenado de envases: pasa unidades de vacíos a llenos.
+   * La producción no consume insumos: solo depende de los vacíos disponibles.
    */
   async fill(id: string, quantity: number, createdBy: UserId) {
     const container = await getContainer(id);
@@ -114,54 +113,11 @@ export const inventoryUseCases = {
       );
     }
 
-    const consumption = calculateFillingConsumption(container, quantity);
-    const [water, gas] = await Promise.all([
-      supplyService.findByKind('agua'),
-      supplyService.findByKind('gas'),
-    ]);
-
-    if (consumption.water > 0) {
-      if (!water) throw new BadRequestError('Primero registrá el insumo agua');
-      if (water.stock < consumption.water) {
-        throw new BadRequestError(
-          `Agua insuficiente: se necesitan ${consumption.water} ${water.unit} y hay ${water.stock}`,
-        );
-      }
-    }
-    if (consumption.gas > 0) {
-      if (!gas) throw new BadRequestError('Primero registrá el insumo gas');
-      if (gas.stock < consumption.gas) {
-        throw new BadRequestError(
-          `Gas insuficiente: se necesitan ${consumption.gas} ${gas.unit} y hay ${gas.stock}`,
-        );
-      }
-    }
-
-    // Descuentos atómicos; si alguno falla (otro llenado simultáneo) se revierten los anteriores.
-    const rollbacks: Array<() => Promise<unknown>> = [];
-    const rollback = () => Promise.all(rollbacks.map((undo) => undo()));
-
-    if (consumption.water > 0 && water) {
-      const updated = await supplyService.adjustStock(water._id, -consumption.water);
-      if (!updated) throw new BadRequestError('Agua insuficiente para el llenado');
-      rollbacks.push(() => supplyService.adjustStock(water._id, consumption.water));
-    }
-
-    if (consumption.gas > 0 && gas) {
-      const updated = await supplyService.adjustStock(gas._id, -consumption.gas);
-      if (!updated) {
-        await rollback();
-        throw new BadRequestError('Gas insuficiente para el llenado');
-      }
-      rollbacks.push(() => supplyService.adjustStock(gas._id, consumption.gas));
-    }
-
     const updatedContainer = await containerService.moveStock(id, {
       emptyStock: -quantity,
       fullStock: quantity,
     });
     if (!updatedContainer) {
-      await rollback();
       throw new BadRequestError('Envases vacíos insuficientes para el llenado');
     }
 
@@ -186,29 +142,9 @@ export const inventoryUseCases = {
         createdBy,
       },
     ];
-    if (consumption.water > 0 && water) {
-      movements.push({
-        type: 'egreso',
-        articleType: 'supply',
-        article: water._id,
-        quantity: consumption.water,
-        reason,
-        createdBy,
-      });
-    }
-    if (consumption.gas > 0 && gas) {
-      movements.push({
-        type: 'egreso',
-        articleType: 'supply',
-        article: gas._id,
-        quantity: consumption.gas,
-        reason,
-        createdBy,
-      });
-    }
     await inventoryService.createMany(movements);
 
-    return { container: updatedContainer, consumption };
+    return updatedContainer;
   },
 
   /** Carga (llenos de planta → camión) o descarga (camión → llenos de planta). */
