@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import { body } from 'express-validator';
+import { body, param } from 'express-validator';
 import { authorize } from '../../../middleware/authorize.middleware';
 import { authenticate } from '../../../middleware/jwt.middleware';
 import { validate } from '../../../middleware/validator.middleware';
 import { DeliveryDay } from '../../../shared/enums/deliveryDay.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
+import { MUNICIPALITY_CODES } from '../../department/helpers/department.helpers';
 import { zoneController } from '../controllers/zone.controller';
 
 const zoneRouter = Router();
@@ -13,32 +14,26 @@ zoneRouter.use(authenticate);
 
 zoneRouter.get('/', zoneController.list);
 
-zoneRouter.post(
-  '/',
+// Días de reparto de un municipio o comuna: crea su configuración si no existe.
+zoneRouter.put(
+  '/municipality/:code',
   authorize(UserRole.ADMIN),
-  body('name').isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
+  param('code').isIn(MUNICIPALITY_CODES).withMessage('Municipio inválido'),
   body('deliveryDays').optional().isArray().withMessage('deliveryDays debe ser un arreglo'),
-  body('deliveryDays.*')
-    .optional()
-    .isIn(Object.values(DeliveryDay))
-    .withMessage('Día de reparto inválido'),
+  body('deliveryDays.*').isIn(Object.values(DeliveryDay)).withMessage('Día de reparto inválido'),
+  body('color').optional().isHexColor().withMessage('Color inválido'),
+  body('active').optional().isBoolean().withMessage('Estado inválido').toBoolean(),
   validate,
-  zoneController.create,
+  zoneController.saveForMunicipality,
 );
 
-zoneRouter.patch(
+// Solo para borrar zonas viejas, cargadas a mano antes de usar municipios.
+zoneRouter.delete(
   '/:id',
   authorize(UserRole.ADMIN),
-  body('name').optional().isString().trim().notEmpty(),
-  body('deliveryDays').optional().isArray().withMessage('deliveryDays debe ser un arreglo'),
-  body('deliveryDays.*')
-    .optional()
-    .isIn(Object.values(DeliveryDay))
-    .withMessage('Día de reparto inválido'),
+  param('id').isMongoId().withMessage('Id inválido'),
   validate,
-  zoneController.update,
+  zoneController.remove,
 );
-
-zoneRouter.delete('/:id', authorize(UserRole.ADMIN), zoneController.remove);
 
 export { zoneRouter };

@@ -15,6 +15,7 @@ export interface ISale {
 const saleItemSchema = new Schema<OrderItem>(
   {
     product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+    name: { type: String, trim: true },
     quantity: { type: Number, required: true, min: 1 },
     price: { type: Number, required: true, min: 0 },
   },

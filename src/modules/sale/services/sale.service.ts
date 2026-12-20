@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 import type { OrderItem } from '../models/order.model';
 import { Sale } from '../models/sale.model';
+import { withProductNames } from './productNames.service';
 
 export interface SalesSummary {
   tickets: number;
@@ -29,7 +30,8 @@ export interface RegisterSaleData {
 }
 
 export const saleService = {
-  create: (data: SaleData) => Sale.create(data),
+  create: async (data: SaleData) =>
+    Sale.create({ ...data, items: await withProductNames(data.items) }),
 
   /** Resumen en pesos de las ventas desde `from` (incluido) hasta `to` (excluido). */
   async summaryBetween(from: Date, to: Date): Promise<SalesSummary> {
