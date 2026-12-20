@@ -52,6 +52,7 @@ export const storeOrderService = {
 
       return {
         product: product._id,
+        name: product.name,
         quantity,
         price: product.price,
       };

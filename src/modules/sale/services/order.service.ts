@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import { OrderStatus } from '../../../shared/enums/orderStatus.enum';
 import type { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 import { Order, type OrderItem } from '../models/order.model';
+import { withProductNames } from './productNames.service';
 
 export interface OrderData {
   client?: Types.ObjectId | string | null;
@@ -18,9 +19,9 @@ export interface OrderData {
 }
 
 export const orderService = {
-  create: (data: OrderData) => {
+  create: async (data: OrderData) => {
     const total = data.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    return Order.create({ ...data, total });
+    return Order.create({ ...data, items: await withProductNames(data.items), total });
   },
   list: () => Order.find().populate('client').populate('items.product').sort({ createdAt: -1 }),
   findById: (id: string) =>

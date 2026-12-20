@@ -4,6 +4,8 @@ import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 
 export interface OrderItem {
   product: Types.ObjectId;
+  /** Nombre del producto al momento de la venta: queda aunque después se borre el producto. */
+  name?: string;
   quantity: number;
   price: number;
 }
@@ -27,6 +29,7 @@ export interface IOrder {
 const orderItemSchema = new Schema<OrderItem>(
   {
     product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+    name: { type: String, trim: true },
     quantity: { type: Number, required: true, min: 1 },
     price: { type: Number, required: true, min: 0 },
   },
