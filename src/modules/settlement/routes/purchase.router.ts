@@ -34,15 +34,9 @@ purchaseRouter.post(
   body('items.*.articleType').isIn(PURCHASE_ARTICLE_TYPES).withMessage('Tipo de artículo inválido'),
   body('items.*.article').isString().bail().isMongoId().withMessage('Artículo inválido'),
   body('items.*.quantity')
-    .isFloat({ gt: 0, max: 1_000_000 })
-    .withMessage('La cantidad debe ser mayor a 0')
-    .bail()
-    .toFloat()
-    .custom((quantity, { req, pathValues }) => {
-      const item = req.body.items[Number(pathValues?.[0])];
-      return item?.articleType === 'supply' || Number.isInteger(quantity);
-    })
-    .withMessage('La cantidad de productos y envases debe ser un entero'),
+    .isInt({ min: 1, max: 1_000_000 })
+    .withMessage('La cantidad debe ser un entero mayor a 0')
+    .toInt(),
   body('items.*.unitCostCents')
     .isInt({ min: 1, max: 10_000_000_000 })
     .withMessage('El costo debe ser un entero en centavos mayor a 0')

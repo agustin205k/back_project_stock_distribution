@@ -37,41 +37,6 @@ inventoryRouter.post(
   inventoryController.create,
 );
 
-// ---------- Insumos (agua / gas) ----------
-
-inventoryRouter.get('/supplies', inventoryController.listSupplies);
-
-inventoryRouter.post(
-  '/supplies',
-  authorize(UserRole.ADMIN),
-  body('kind').isIn(['agua', 'gas']).withMessage('Insumo inválido'),
-  body('name').optional().isString().trim(),
-  body('stock').optional().isFloat({ min: 0 }).withMessage('Stock inválido'),
-  body('minStock').optional().isFloat({ min: 0 }).withMessage('Stock mínimo inválido'),
-  validate,
-  inventoryController.createSupply,
-);
-
-inventoryRouter.patch(
-  '/supplies/:id',
-  authorize(UserRole.ADMIN),
-  idParam,
-  body('name').optional().isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
-  body('minStock').optional().isFloat({ min: 0 }).withMessage('Stock mínimo inválido'),
-  validate,
-  inventoryController.updateSupply,
-);
-
-inventoryRouter.post(
-  '/supplies/:id/load',
-  authorize(UserRole.ADMIN),
-  idParam,
-  body('quantity').isFloat({ gt: 0 }).withMessage('La cantidad debe ser mayor a 0'),
-  optionalReason,
-  validate,
-  inventoryController.loadSupply,
-);
-
 // ---------- Envases: vacíos, llenado y camión ----------
 
 inventoryRouter.post(

@@ -3,12 +3,10 @@ import { describe, it, type TestContext } from 'node:test';
 import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error';
 import { containerService } from '../../product/services/container.service';
 import { productService } from '../../product/services/product.service';
-import { inventoryService, supplyService, type MovementData } from '../services/inventory.service';
+import { inventoryService, type MovementData } from '../services/inventory.service';
 import { inventoryUseCases } from './inventory.useCases';
 
 const CONTAINER_ID = 'c1';
-const WATER_ID = 's-agua';
-const GAS_ID = 's-gas';
 const USER = 'u1';
 
 interface FakeContainer {
@@ -16,25 +14,14 @@ interface FakeContainer {
   name: string;
   type: 'soda' | 'bidon';
   capacityLiters: number;
-  gasPerUnit: number;
   emptyStock: number;
   fullStock: number;
   truckStock: number;
   active: boolean;
 }
 
-interface FakeSupply {
-  _id: string;
-  kind: 'agua' | 'gas';
-  name: string;
-  unit: 'litros' | 'kg';
-  stock: number;
-}
-
 interface StockSetup {
   container?: Partial<FakeContainer> | null;
-  water?: number | null;
-  gas?: number | null;
 }
 
 /**
@@ -51,7 +38,6 @@ function setupStock(t: TestContext, setup: StockSetup = {}) {
           name: 'Sifón 1.5 L',
           type: 'soda',
           capacityLiters: 1.5,
-          gasPerUnit: 0.01,
           emptyStock: 0,
           fullStock: 0,
           truckStock: 0,
@@ -59,15 +45,7 @@ function setupStock(t: TestContext, setup: StockSetup = {}) {
           ...setup.container,
         };
 
-  const supplies = new Map<string, FakeSupply>();
-  if (setup.water !== null) {
-    supplies.set(WATER_ID, { _id: WATER_ID, kind: 'agua', name: 'Agua', unit: 'litros', stock: setup.water ?? 0 });
-  }
-  if (setup.gas !== null) {
-    supplies.set(GAS_ID, { _id: GAS_ID, kind: 'gas', name: 'Gas (CO2)', unit: 'kg', stock: setup.gas ?? 0 });
-  }
   const movements: MovementData[] = [];
-  const round = (value: number) => Math.round(value * 1000) / 1000;
 
   t.mock.method(containerService, 'findById', async (id: string) =>
     container && id === container._id ? ({ ...container } as never) : (null as never),
@@ -87,21 +65,6 @@ function setupStock(t: TestContext, setup: StockSetup = {}) {
     },
   );
 
-  t.mock.method(supplyService, 'findById', async (id: string) => {
-    const supply = supplies.get(String(id));
-    return (supply ? { ...supply } : null) as never;
-  });
-  t.mock.method(supplyService, 'findByKind', async (kind: string) => {
-    const supply = [...supplies.values()].find((item) => item.kind === kind);
-    return (supply ? { ...supply } : null) as never;
-  });
-  const adjustStock = t.mock.method(supplyService, 'adjustStock', async (id: unknown, delta: number) => {
-    const supply = supplies.get(String(id));
-    if (!supply || supply.stock + delta < 0) return null as never;
-    supply.stock = round(supply.stock + delta);
-    return { ...supply } as never;
-  });
-
   t.mock.method(inventoryService, 'create', async (data: MovementData) => {
     movements.push(data);
     return data as never;
@@ -113,11 +76,8 @@ function setupStock(t: TestContext, setup: StockSetup = {}) {
 
   return {
     container: () => container,
-    water: () => supplies.get(WATER_ID)?.stock,
-    gas: () => supplies.get(GAS_ID)?.stock,
     movements,
     moveStock,
-    adjustStock,
   };
 }
 
@@ -156,8 +116,8 @@ describe('Registro de envases vacíos', () => {
 });
 
 describe('Llenado de envases', () => {
-  it('pasa vacíos a llenos sin tocar los insumos', async (t) => {
-    const stock = setupStock(t, { container: { emptyStock: 50 }, water: 1000, gas: 5 });
+  it('pasa vacíos a llenos', async (t) => {
+    const stock = setupStock(t, { container: { emptyStock: 50 } });
 
     const result = await inventoryUseCases.fill(CONTAINER_ID, 30, USER);
 
@@ -165,13 +125,10 @@ describe('Llenado de envases', () => {
     assert.equal(result.fullStock, 30);
     assert.equal(stock.container()?.emptyStock, 20);
     assert.equal(stock.container()?.fullStock, 30);
-    assert.equal(stock.water(), 1000);
-    assert.equal(stock.gas(), 5);
-    assert.equal(stock.adjustStock.mock.callCount(), 0);
   });
 
   it('deja dos movimientos: egreso de vacíos e ingreso de llenos', async (t) => {
-    const stock = setupStock(t, { container: { emptyStock: 10 }, water: 100, gas: 1 });
+    const stock = setupStock(t, { container: { emptyStock: 10 } });
 
     await inventoryUseCases.fill(CONTAINER_ID, 10, USER);
 
@@ -185,37 +142,22 @@ describe('Llenado de envases', () => {
     assert.ok(stock.movements.every((m) => m.createdBy === USER));
   });
 
-  it('llena aunque todavía no existan los insumos agua y gas', async (t) => {
-    const stock = setupStock(t, {
-      container: { type: 'bidon', capacityLiters: 20, gasPerUnit: 0, emptyStock: 5 },
-      water: null,
-      gas: null,
-    });
-
-    const result = await inventoryUseCases.fill(CONTAINER_ID, 5, USER);
-
-    assert.equal(result.fullStock, 5);
-    assert.equal(stock.movements.filter((m) => m.articleType === 'supply').length, 0);
-  });
-
   it('no llena más envases que los vacíos disponibles', async (t) => {
-    const stock = setupStock(t, { container: { emptyStock: 3 }, water: 1000, gas: 5 });
+    const stock = setupStock(t, { container: { emptyStock: 3 } });
 
     await assert.rejects(inventoryUseCases.fill(CONTAINER_ID, 4, USER), BadRequestError);
 
     assert.equal(stock.container()?.emptyStock, 3);
-    assert.equal(stock.water(), 1000);
-    assert.equal(stock.adjustStock.mock.callCount(), 0);
     assert.equal(stock.movements.length, 0);
   });
 
   it('no llena un envase inactivo', async (t) => {
-    setupStock(t, { container: { emptyStock: 10, active: false }, water: 100, gas: 5 });
+    setupStock(t, { container: { emptyStock: 10, active: false } });
     await assert.rejects(inventoryUseCases.fill(CONTAINER_ID, 1, USER), /inactivo/);
   });
 
   it('si otro llenado se lleva los vacíos a mitad de camino, no registra movimientos', async (t) => {
-    const stock = setupStock(t, { container: { emptyStock: 10 }, water: 100, gas: 1 });
+    const stock = setupStock(t, { container: { emptyStock: 10 } });
     // Simula que otra operación vació el stock entre la verificación y la actualización.
     stock.moveStock.mock.mockImplementationOnce(async () => null as never);
 
@@ -340,35 +282,9 @@ describe('Carga y descarga del camión', () => {
   });
 });
 
-describe('Insumos', () => {
-  it('carga agua al stock y deja el movimiento', async (t) => {
-    const stock = setupStock(t, { water: 10 });
-
-    const result = await inventoryUseCases.loadSupply(WATER_ID, 500, undefined, USER);
-
-    assert.equal(result.stock, 510);
-    assert.equal(stock.water(), 510);
-    assert.deepEqual(stock.movements, [
-      {
-        type: 'ingreso',
-        articleType: 'supply',
-        article: WATER_ID,
-        quantity: 500,
-        reason: 'Carga de agua',
-        createdBy: USER,
-      },
-    ]);
-  });
-
-  it('responde 404 si el insumo no existe', async (t) => {
-    setupStock(t, { water: null });
-    await assert.rejects(inventoryUseCases.loadSupply(WATER_ID, 1, undefined, USER), NotFoundError);
-  });
-});
-
 describe('Ciclo completo de un día', () => {
   it('compra de vacíos, llenado, carga, regreso y vuelta a llenar mantienen el stock consistente', async (t) => {
-    const stock = setupStock(t, { water: 500, gas: 2 });
+    const stock = setupStock(t);
 
     await inventoryUseCases.registerEmpty(CONTAINER_ID, 100, 'Compra', USER);
     await inventoryUseCases.fill(CONTAINER_ID, 60, USER);
@@ -382,9 +298,6 @@ describe('Ciclo completo de un día', () => {
       { vacios: container?.emptyStock, llenos: container?.fullStock, camion: container?.truckStock },
       { vacios: 40, llenos: 60, camion: 40 },
     );
-    // El llenado no consume insumos: agua y gas quedan como estaban.
-    assert.equal(stock.water(), 500);
-    assert.equal(stock.gas(), 2);
     // Ningún stock quedó negativo y cada cambio dejó su movimiento.
     assert.ok([container?.emptyStock, container?.fullStock, container?.truckStock].every((v) => (v ?? 0) >= 0));
     // vacíos (1) + llenado (2) + carga (2) + descarga (2) + vacíos (1) + llenado (2)

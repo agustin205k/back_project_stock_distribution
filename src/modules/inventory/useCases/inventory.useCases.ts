@@ -3,12 +3,7 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/e
 import { containerService } from '../../product/services/container.service';
 import { productService } from '../../product/services/product.service';
 import type { MovementType } from '../models/inventory.model';
-import { SUPPLY_UNITS, type SupplyKind } from '../models/supply.model';
-import {
-  inventoryService,
-  supplyService,
-  type MovementData,
-} from '../services/inventory.service';
+import { inventoryService, type MovementData } from '../services/inventory.service';
 
 type UserId = Types.ObjectId | string | undefined;
 
@@ -23,25 +18,12 @@ export interface ProductMovementInput {
   createdBy?: UserId;
 }
 
-const DEFAULT_SUPPLY_NAMES: Record<SupplyKind, string> = {
-  agua: 'Agua',
-  gas: 'Gas (CO2)',
-};
-
 async function getContainer(id: string) {
   const container = await containerService.findById(id);
   if (!container) {
     throw new NotFoundError('Envase no encontrado');
   }
   return container;
-}
-
-async function getSupply(id: string) {
-  const supply = await supplyService.findById(id);
-  if (!supply) {
-    throw new NotFoundError('Insumo no encontrado');
-  }
-  return supply;
 }
 
 export const inventoryUseCases = {
@@ -91,46 +73,6 @@ export const inventoryUseCases = {
         (type === 'ajuste' ? `Conteo: ${quantity} (antes ${product.stock})` : undefined),
       createdBy,
     });
-  },
-
-  // ---------- Insumos (agua / gas) ----------
-
-  listSupplies: () => supplyService.list(),
-
-  async createSupply(data: { kind: SupplyKind; name?: string; stock?: number; minStock?: number }) {
-    return supplyService.create({
-      kind: data.kind,
-      name: data.name?.trim() || DEFAULT_SUPPLY_NAMES[data.kind],
-      unit: SUPPLY_UNITS[data.kind],
-      stock: data.stock,
-      minStock: data.minStock,
-    });
-  },
-
-  async updateSupply(id: string, data: { name?: string; minStock?: number }) {
-    const supply = await supplyService.update(id, { name: data.name, minStock: data.minStock });
-    if (!supply) {
-      throw new NotFoundError('Insumo no encontrado');
-    }
-    return supply;
-  },
-
-  /** Ingreso de agua o gas (compra / recarga). */
-  async loadSupply(id: string, quantity: number, reason: string | undefined, createdBy: UserId) {
-    await getSupply(id);
-    const supply = await supplyService.adjustStock(id, quantity);
-    if (!supply) {
-      throw new NotFoundError('Insumo no encontrado');
-    }
-    await inventoryService.create({
-      type: 'ingreso',
-      articleType: 'supply',
-      article: supply._id,
-      quantity,
-      reason: reason || `Carga de ${supply.name.toLowerCase()}`,
-      createdBy,
-    });
-    return supply;
   },
 
   // ---------- Envases ----------

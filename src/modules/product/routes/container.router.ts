@@ -14,7 +14,6 @@ containerRouter.get('/', containerController.list);
 
 const detailValidators = [
   body('type').optional().isIn(['soda', 'bidon']).withMessage('Tipo de envase inválido'),
-  body('gasPerUnit').optional().isFloat({ min: 0 }).withMessage('Consumo de gas inválido'),
   body('cost').optional().isFloat({ min: 0 }).withMessage('Costo inválido'),
 ];
 
