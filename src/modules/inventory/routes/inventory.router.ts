@@ -22,9 +22,17 @@ inventoryRouter.post(
   '/movements',
   authorize(UserRole.ADMIN),
   body('type').isIn(['ingreso', 'egreso', 'ajuste']).withMessage('Tipo inválido'),
-  body('articleType').isIn(['product', 'container']).withMessage('Artículo inválido'),
+  // Los envases tienen sus propias rutas (vacíos, llenado, camión); acá solo productos.
+  body('articleType').equals('product').withMessage('Solo se mueven productos'),
   body('article').isMongoId().withMessage('Artículo inválido'),
-  body('quantity').isFloat().withMessage('Cantidad inválida'),
+  // Ingreso y egreso mueven al menos una unidad; el ajuste es el stock contado y puede ser 0.
+  body('quantity')
+    .isInt({ min: 0 })
+    .withMessage('La cantidad debe ser un entero de 0 o más')
+    .bail()
+    .custom((value, { req }) => req.body.type === 'ajuste' || Number(value) >= 1)
+    .withMessage('La cantidad debe ser mayor a 0'),
+  optionalReason,
   validate,
   inventoryController.create,
 );
@@ -90,7 +98,12 @@ inventoryRouter.post(
   authorize(UserRole.ADMIN),
   idParam,
   body('action').isIn(['cargar', 'descargar']).withMessage('Acción inválida'),
-  unitsQuantity,
+  // Al descargar puede volver solo con vacíos, así que los llenos pueden ser 0.
+  body('quantity').isInt({ min: 0 }).withMessage('La cantidad debe ser un entero de 0 o más'),
+  body('empty')
+    .optional()
+    .isInt({ min: 0 })
+    .withMessage('Los vacíos deben ser un entero de 0 o más'),
   validate,
   inventoryController.moveTruck,
 );

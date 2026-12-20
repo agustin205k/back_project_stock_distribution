@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it, type TestContext } from 'node:test';
-import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
+import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error';
 import { containerService } from '../../product/services/container.service';
+import { productService } from '../../product/services/product.service';
 import { inventoryService, supplyService, type MovementData } from '../services/inventory.service';
 import { inventoryUseCases } from './inventory.useCases';
 
@@ -314,6 +315,58 @@ describe('Carga y descarga del camión', () => {
     await assert.rejects(inventoryUseCases.moveTruck(CONTAINER_ID, 'descargar', 3, USER), /en el camión/);
   });
 
+  it('al descargar suma los llenos a llenos y los vacíos a vacíos', async (t) => {
+    const stock = setupStock(t, { container: { emptyStock: 5, fullStock: 0, truckStock: 50 } });
+
+    await inventoryUseCases.moveTruck(CONTAINER_ID, 'descargar', 25, USER, 25);
+
+    assert.equal(stock.container()?.truckStock, 0);
+    assert.equal(stock.container()?.fullStock, 25);
+    assert.equal(stock.container()?.emptyStock, 30);
+    assert.deepEqual(
+      stock.movements.map((m) => [m.type, m.stock, m.quantity]),
+      [
+        ['egreso', 'camion', 50],
+        ['ingreso', 'lleno', 25],
+        ['ingreso', 'vacio', 25],
+      ],
+    );
+  });
+
+  it('puede descargar solo vacíos', async (t) => {
+    const stock = setupStock(t, { container: { truckStock: 10 } });
+
+    await inventoryUseCases.moveTruck(CONTAINER_ID, 'descargar', 0, USER, 10);
+
+    assert.equal(stock.container()?.truckStock, 0);
+    assert.equal(stock.container()?.emptyStock, 10);
+    assert.deepEqual(
+      stock.movements.map((m) => [m.type, m.stock]),
+      [
+        ['egreso', 'camion'],
+        ['ingreso', 'vacio'],
+      ],
+    );
+  });
+
+  it('no descarga más llenos y vacíos que los que hay en el camión', async (t) => {
+    const stock = setupStock(t, { container: { truckStock: 10 } });
+
+    await assert.rejects(
+      inventoryUseCases.moveTruck(CONTAINER_ID, 'descargar', 6, USER, 5),
+      /en el camión/,
+    );
+    assert.equal(stock.container()?.truckStock, 10);
+    assert.equal(stock.movements.length, 0);
+  });
+
+  it('no carga vacíos ni movimientos en cero', async (t) => {
+    setupStock(t, { container: { fullStock: 10 } });
+
+    await assert.rejects(inventoryUseCases.moveTruck(CONTAINER_ID, 'cargar', 5, USER, 2), /solo se cargan/);
+    await assert.rejects(inventoryUseCases.moveTruck(CONTAINER_ID, 'cargar', 0, USER), /al menos un envase/);
+  });
+
   it('el total de envases llenos se conserva al cargar y descargar', async (t) => {
     const stock = setupStock(t, { container: { fullStock: 40 } });
     const total = () => (stock.container()?.fullStock ?? 0) + (stock.container()?.truckStock ?? 0);
@@ -376,5 +429,103 @@ describe('Ciclo completo de un día', () => {
     assert.ok([container?.emptyStock, container?.fullStock, container?.truckStock].every((v) => (v ?? 0) >= 0));
     // vacíos (1) + llenado (4) + carga (2) + descarga (2) + vacíos (1) + llenado (4)
     assert.equal(stock.movements.length, 1 + 4 + 2 + 2 + 1 + 4);
+  });
+});
+
+describe('Movimiento manual de productos', () => {
+  const PRODUCT_ID = 'p1';
+
+  /** Producto en memoria; igual que las consultas reales, no deja el stock en negativo. */
+  function setupProduct(t: TestContext, stock: number) {
+    const product = { _id: PRODUCT_ID, name: 'Dispenser', stock };
+    const movements: MovementData[] = [];
+    t.mock.method(productService, 'findById', async (id: string) =>
+      (id === PRODUCT_ID ? { ...product } : null) as never,
+    );
+    t.mock.method(productService, 'addStock', async (_id: string, quantity: number) => {
+      product.stock += quantity;
+      return { ...product } as never;
+    });
+    t.mock.method(productService, 'removeStock', async (_id: string, quantity: number) => {
+      if (product.stock < quantity) return null as never;
+      product.stock -= quantity;
+      return { ...product } as never;
+    });
+    t.mock.method(productService, 'setStock', async (_id: string, expected: number, value: number) => {
+      if (product.stock !== expected) return null as never;
+      product.stock = value;
+      return { ...product } as never;
+    });
+    t.mock.method(inventoryService, 'create', async (data: MovementData) => {
+      movements.push(data);
+      return data as never;
+    });
+    return { product, movements };
+  }
+
+  it('el ingreso suma al stock', async (t) => {
+    const { product, movements } = setupProduct(t, 10);
+
+    await inventoryUseCases.createProductMovement({ type: 'ingreso', article: PRODUCT_ID, quantity: 5 });
+
+    assert.equal(product.stock, 15);
+    assert.equal(movements[0].quantity, 5);
+    assert.equal(movements[0].articleType, 'product');
+  });
+
+  it('el egreso resta del stock', async (t) => {
+    const { product } = setupProduct(t, 10);
+
+    await inventoryUseCases.createProductMovement({ type: 'egreso', article: PRODUCT_ID, quantity: 4 });
+
+    assert.equal(product.stock, 6);
+  });
+
+  it('el egreso no deja el stock en negativo', async (t) => {
+    const { product, movements } = setupProduct(t, 3);
+
+    await assert.rejects(
+      inventoryUseCases.createProductMovement({ type: 'egreso', article: PRODUCT_ID, quantity: 5 }),
+      BadRequestError,
+    );
+    assert.equal(product.stock, 3);
+    assert.equal(movements.length, 0);
+  });
+
+  it('el ajuste deja el stock en lo contado y registra la diferencia', async (t) => {
+    const { product, movements } = setupProduct(t, 15);
+
+    await inventoryUseCases.createProductMovement({ type: 'ajuste', article: PRODUCT_ID, quantity: 12 });
+
+    assert.equal(product.stock, 12);
+    assert.equal(movements[0].quantity, -3);
+    assert.equal(movements[0].reason, 'Conteo: 12 (antes 15)');
+  });
+
+  it('el ajuste rechaza un conteo igual al stock actual', async (t) => {
+    setupProduct(t, 8);
+    await assert.rejects(
+      inventoryUseCases.createProductMovement({ type: 'ajuste', article: PRODUCT_ID, quantity: 8 }),
+      BadRequestError,
+    );
+  });
+
+  it('el ajuste no pisa el stock si cambió en el medio', async (t) => {
+    const { product } = setupProduct(t, 10);
+    t.mock.method(productService, 'setStock', async () => null as never);
+
+    await assert.rejects(
+      inventoryUseCases.createProductMovement({ type: 'ajuste', article: PRODUCT_ID, quantity: 7 }),
+      ConflictError,
+    );
+    assert.equal(product.stock, 10);
+  });
+
+  it('rechaza un producto inexistente', async (t) => {
+    setupProduct(t, 10);
+    await assert.rejects(
+      inventoryUseCases.createProductMovement({ type: 'ingreso', article: 'otro', quantity: 1 }),
+      NotFoundError,
+    );
   });
 });

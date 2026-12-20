@@ -8,7 +8,16 @@ export const inventoryController = {
 
   create: async (req: Request, res: Response) => {
     const createdBy = req.user?.id;
-    res.status(201).json(await inventoryUseCases.create({ ...req.body, createdBy }));
+    const { type, article, quantity, reason } = req.body;
+    res.status(201).json(
+      await inventoryUseCases.createProductMovement({
+        type,
+        article,
+        quantity: Number(quantity),
+        reason,
+        createdBy,
+      }),
+    );
   },
 
   listSupplies: async (_req: Request, res: Response) => {
@@ -64,6 +73,7 @@ export const inventoryController = {
         req.body.action,
         Number(req.body.quantity),
         req.user?.id,
+        Number(req.body.empty ?? 0),
       ),
     );
   },
