@@ -155,19 +155,21 @@ describe('Registro de envases vacíos', () => {
 });
 
 describe('Llenado de envases', () => {
-  it('pasa vacíos a llenos y descuenta agua y gas', async (t) => {
+  it('pasa vacíos a llenos sin tocar los insumos', async (t) => {
     const stock = setupStock(t, { container: { emptyStock: 50 }, water: 1000, gas: 5 });
 
     const result = await inventoryUseCases.fill(CONTAINER_ID, 30, USER);
 
-    assert.deepEqual(result.consumption, { water: 45, gas: 0.3 });
+    assert.equal(result.emptyStock, 20);
+    assert.equal(result.fullStock, 30);
     assert.equal(stock.container()?.emptyStock, 20);
     assert.equal(stock.container()?.fullStock, 30);
-    assert.equal(stock.water(), 955);
-    assert.equal(stock.gas(), 4.7);
+    assert.equal(stock.water(), 1000);
+    assert.equal(stock.gas(), 5);
+    assert.equal(stock.adjustStock.mock.callCount(), 0);
   });
 
-  it('deja cuatro movimientos: egreso de vacíos, ingreso de llenos, agua y gas', async (t) => {
+  it('deja dos movimientos: egreso de vacíos e ingreso de llenos', async (t) => {
     const stock = setupStock(t, { container: { emptyStock: 10 }, water: 100, gas: 1 });
 
     await inventoryUseCases.fill(CONTAINER_ID, 10, USER);
@@ -177,25 +179,22 @@ describe('Llenado de envases', () => {
       [
         ['egreso', 'container', 'vacio', 10],
         ['ingreso', 'container', 'lleno', 10],
-        ['egreso', 'supply', null, 15],
-        ['egreso', 'supply', null, 0.1],
       ],
     );
     assert.ok(stock.movements.every((m) => m.createdBy === USER));
   });
 
-  it('un bidón sin gas descuenta solo agua y funciona aunque no exista el insumo gas', async (t) => {
+  it('llena aunque todavía no existan los insumos agua y gas', async (t) => {
     const stock = setupStock(t, {
       container: { type: 'bidon', capacityLiters: 20, gasPerUnit: 0, emptyStock: 5 },
-      water: 200,
+      water: null,
       gas: null,
     });
 
     const result = await inventoryUseCases.fill(CONTAINER_ID, 5, USER);
 
-    assert.deepEqual(result.consumption, { water: 100, gas: 0 });
-    assert.equal(stock.water(), 100);
-    assert.equal(stock.movements.filter((m) => m.articleType === 'supply').length, 1);
+    assert.equal(result.fullStock, 5);
+    assert.equal(stock.movements.filter((m) => m.articleType === 'supply').length, 0);
   });
 
   it('no llena más envases que los vacíos disponibles', async (t) => {
@@ -209,59 +208,20 @@ describe('Llenado de envases', () => {
     assert.equal(stock.movements.length, 0);
   });
 
-  it('no llena si no alcanza el agua', async (t) => {
-    const stock = setupStock(t, { container: { emptyStock: 10 }, water: 14, gas: 5 });
-
-    await assert.rejects(inventoryUseCases.fill(CONTAINER_ID, 10, USER), /Agua insuficiente/);
-
-    assert.equal(stock.container()?.emptyStock, 10);
-    assert.equal(stock.water(), 14);
-    assert.equal(stock.gas(), 5);
-  });
-
-  it('no llena si no alcanza el gas', async (t) => {
-    const stock = setupStock(t, { container: { emptyStock: 10 }, water: 100, gas: 0.05 });
-
-    await assert.rejects(inventoryUseCases.fill(CONTAINER_ID, 10, USER), /Gas insuficiente/);
-
-    assert.equal(stock.water(), 100);
-    assert.equal(stock.container()?.fullStock, 0);
-  });
-
-  it('pide registrar el insumo si todavía no existe', async (t) => {
-    setupStock(t, { container: { emptyStock: 10 }, water: null, gas: 5 });
-    await assert.rejects(inventoryUseCases.fill(CONTAINER_ID, 1, USER), /registrá el insumo agua/);
-  });
-
   it('no llena un envase inactivo', async (t) => {
     setupStock(t, { container: { emptyStock: 10, active: false }, water: 100, gas: 5 });
     await assert.rejects(inventoryUseCases.fill(CONTAINER_ID, 1, USER), /inactivo/);
   });
 
-  it('si otro llenado se lleva los vacíos a mitad de camino, devuelve el agua y el gas', async (t) => {
+  it('si otro llenado se lleva los vacíos a mitad de camino, no registra movimientos', async (t) => {
     const stock = setupStock(t, { container: { emptyStock: 10 }, water: 100, gas: 1 });
     // Simula que otra operación vació el stock entre la verificación y la actualización.
     stock.moveStock.mock.mockImplementationOnce(async () => null as never);
 
     await assert.rejects(inventoryUseCases.fill(CONTAINER_ID, 10, USER), /vacíos insuficientes/);
 
-    assert.equal(stock.water(), 100);
-    assert.equal(stock.gas(), 1);
     assert.equal(stock.container()?.emptyStock, 10);
     assert.equal(stock.movements.length, 0);
-  });
-
-  it('si el gas se agota a mitad de camino, devuelve el agua ya descontada', async (t) => {
-    const stock = setupStock(t, { container: { emptyStock: 10 }, water: 100, gas: 1 });
-    const realAdjust = stock.adjustStock.mock;
-    // 1ª llamada: descuenta agua (normal). 2ª: el gas ya no alcanza.
-    realAdjust.mockImplementationOnce(async () => null as never, 1);
-
-    await assert.rejects(inventoryUseCases.fill(CONTAINER_ID, 10, USER), /Gas insuficiente/);
-
-    assert.equal(stock.water(), 100);
-    assert.equal(stock.gas(), 1);
-    assert.equal(stock.container()?.fullStock, 0);
   });
 });
 
@@ -369,12 +329,12 @@ describe('Ciclo completo de un día', () => {
       { vacios: container?.emptyStock, llenos: container?.fullStock, camion: container?.truckStock },
       { vacios: 40, llenos: 60, camion: 40 },
     );
-    // 100 llenados x 1.5 L = 150 L; 100 x 0.01 kg = 1 kg
-    assert.equal(stock.water(), 350);
-    assert.equal(stock.gas(), 1);
+    // El llenado no consume insumos: agua y gas quedan como estaban.
+    assert.equal(stock.water(), 500);
+    assert.equal(stock.gas(), 2);
     // Ningún stock quedó negativo y cada cambio dejó su movimiento.
     assert.ok([container?.emptyStock, container?.fullStock, container?.truckStock].every((v) => (v ?? 0) >= 0));
-    // vacíos (1) + llenado (4) + carga (2) + descarga (2) + vacíos (1) + llenado (4)
-    assert.equal(stock.movements.length, 1 + 4 + 2 + 2 + 1 + 4);
+    // vacíos (1) + llenado (2) + carga (2) + descarga (2) + vacíos (1) + llenado (2)
+    assert.equal(stock.movements.length, 1 + 2 + 2 + 2 + 1 + 2);
   });
 });
