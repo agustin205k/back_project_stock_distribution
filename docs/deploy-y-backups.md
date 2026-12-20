@@ -37,8 +37,24 @@ panel, y si ahí quedó algo como `N/A` falla con `No entrypoint found in output
    | `JWT_KEY`        | Clave larga y aleatoria (distinta a la de desarrollo)    |
    | `JWT_EXPIRES_IN` | `1d`                                                     |
    | `CORS_ORIGIN`    | URL del frontend, por ejemplo `https://azahares.vercel.app` |
+   | `CLOUDINARY_CLOUD_NAME` | *Cloud name* de Cloudinary (Settings → API Keys)  |
+   | `CLOUDINARY_API_KEY`    | *API Key* de Cloudinary                           |
+   | `CLOUDINARY_API_SECRET` | *API Secret* de Cloudinary                        |
+   | `CLOUDINARY_FOLDER`     | `azahares` (carpeta de producción)                |
 
    `CORS_ORIGIN` acepta varias URLs separadas por coma (sin barra final).
+   Las credenciales de Cloudinary se pueden comprobar desde tu máquina con
+   `pnpm cloudinary:check`.
+
+   **Imágenes de productos.** Se suben junto con el producto (alta o edición),
+   así que no quedan imágenes de formularios abandonados. Si el guardado falla,
+   la imagen recién subida se borra; al reemplazar, quitar o eliminar, se borra
+   la anterior. Para casos raros (una función cortada a mitad de camino),
+   `pnpm images:cleanup` lista las imágenes que ningún producto usa y
+   `pnpm images:cleanup --apply` las borra. Compara la carpeta de
+   `CLOUDINARY_FOLDER` con la base de `MONGO_URI`: correlo siempre con la pareja
+   del mismo entorno, porque desarrollo (`azahares-dev`) y producción
+   (`azahares`) comparten la cuenta de Cloudinary.
 3. *Deploy*. Para comprobarlo: `https://<backend>.vercel.app/health` debe responder
    `{"status":"ok"}`.
 4. Crear los usuarios iniciales contra la base de producción, desde tu máquina:

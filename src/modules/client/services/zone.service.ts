@@ -15,6 +15,6 @@ export const zoneService = {
   list: () => Zone.find().sort({ name: 1 }),
   findById: (id: string) => Zone.findById(id),
   update: (id: string, data: Partial<ZoneData>) =>
-    Zone.findByIdAndUpdate(id, data, { new: true, runValidators: true }),
+    Zone.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }),
   remove: (id: string) => Zone.findByIdAndDelete(id),
 };

@@ -25,6 +25,6 @@ export const cashRegisterService = {
     CashRegisterModel.findOneAndUpdate(
       { _id: id, status: CashRegisterStatus.ABIERTO },
       { $set: { ...data, status: CashRegisterStatus.CERRADO } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ),
 };

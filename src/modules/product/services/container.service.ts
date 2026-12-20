@@ -25,7 +25,7 @@ export const containerService = {
   list: () => Container.find().sort({ name: 1 }),
   findById: (id: string) => Container.findById(id),
   update: (id: string, data: Partial<ContainerData>) =>
-    Container.findByIdAndUpdate(id, data, { new: true, runValidators: true }),
+    Container.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }),
   remove: (id: string) => Container.findByIdAndDelete(id),
 
   /**
@@ -39,6 +39,6 @@ export const containerService = {
         filter[field as ContainerStockField] = { $gte: -delta };
       }
     }
-    return Container.findOneAndUpdate(filter, { $inc: changes }, { new: true });
+    return Container.findOneAndUpdate(filter, { $inc: changes }, { returnDocument: 'after' });
   },
 };

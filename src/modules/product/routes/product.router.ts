@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body, param } from 'express-validator';
 import { authorize } from '../../../middleware/authorize.middleware';
 import { authenticate } from '../../../middleware/jwt.middleware';
+import { imageUpload } from '../../../middleware/upload.middleware';
 import { validate } from '../../../middleware/validator.middleware';
 import { UserRole } from '../../../shared/enums/role.enum';
 import { ProductCategory } from '../../../shared/enums/productCategory.enum';
@@ -30,9 +31,12 @@ const optionalFieldValidators = [
 productRouter.get('/', productController.list);
 productRouter.get('/:id', idParam, validate, productController.get);
 
+// Alta y edición aceptan JSON o multipart/form-data: los datos en el campo
+// "data" (JSON) y una imagen opcional en "image".
 productRouter.post(
   '/',
   authorize(UserRole.ADMIN),
+  imageUpload(),
   body('name').isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
   body('price').isFloat({ min: 0 }).withMessage('Precio inválido').toFloat(),
   ...optionalFieldValidators,
@@ -43,10 +47,12 @@ productRouter.post(
 productRouter.patch(
   '/:id',
   authorize(UserRole.ADMIN),
+  imageUpload(),
   idParam,
   body('name').optional().isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
   body('price').optional().isFloat({ min: 0 }).withMessage('Precio inválido').toFloat(),
   ...optionalFieldValidators,
+  body('removeImage').optional().isBoolean({ strict: true }).withMessage('Valor inválido'),
   validate,
   productController.update,
 );
