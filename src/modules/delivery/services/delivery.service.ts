@@ -35,7 +35,7 @@ export const deliveryService = {
   updateStatus: (id: string, status: DeliveryStatus, distanceKm?: number) => {
     const update: { status: DeliveryStatus; distanceKm?: number } = { status };
     if (typeof distanceKm === 'number') update.distanceKm = distanceKm;
-    return Delivery.findByIdAndUpdate(id, update, { new: true, runValidators: true });
+    return Delivery.findByIdAndUpdate(id, update, { returnDocument: 'after', runValidators: true });
   },
 
   /** Cantidad de paradas por estado de los repartos con fecha entre `from` y `to` (excluido). */
@@ -73,7 +73,7 @@ export const deliveryService = {
     DeliveryStop.findByIdAndUpdate(
       stopId,
       buildStopStatusUpdate(status),
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ),
 
   addPosition: (delivery: string, lat: number, lng: number, speed: number | null) =>

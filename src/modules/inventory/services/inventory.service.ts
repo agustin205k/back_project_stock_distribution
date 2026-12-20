@@ -47,7 +47,7 @@ export const supplyService = {
   findByKind: (kind: SupplyKind) => Supply.findOne({ kind }),
   create: (data: SupplyData) => Supply.create(data),
   update: (id: string, data: Partial<Pick<SupplyData, 'name' | 'minStock'>>) =>
-    Supply.findByIdAndUpdate(id, data, { new: true, runValidators: true }),
+    Supply.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }),
 
   /**
    * Suma (delta > 0) o descuenta (delta < 0) stock de forma atómica.
@@ -57,6 +57,6 @@ export const supplyService = {
     Supply.findOneAndUpdate(
       delta < 0 ? { _id: id, stock: { $gte: -delta } } : { _id: id },
       { $inc: { stock: delta } },
-      { new: true },
+      { returnDocument: 'after' },
     ),
 };

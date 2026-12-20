@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 import { ProductCategory } from '../../../shared/enums/productCategory.enum';
-import { Product, type IPriceChange } from '../models/product.model';
+import { Product, type IPriceChange, type IProductImage } from '../models/product.model';
 
 export interface ProductData {
   name: string;
@@ -12,6 +12,7 @@ export interface ProductData {
   container?: Types.ObjectId | string | null;
   visibleInStore?: boolean;
   active?: boolean;
+  image?: IProductImage | null;
 }
 
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -41,12 +42,12 @@ export const productService = {
     Product.findByIdAndUpdate(
       id,
       priceChange ? { $set: data, $push: { priceHistory: priceChange } } : { $set: data },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     ).populate('container'),
 
   /** Suma unidades al stock de forma atómica. Devuelve null si el producto no existe. */
   addStock: (id: string, quantity: number) =>
-    Product.findByIdAndUpdate(id, { $inc: { stock: quantity } }, { new: true }),
+    Product.findByIdAndUpdate(id, { $inc: { stock: quantity } }, { returnDocument: 'after' }),
 
   remove: (id: string) => Product.findByIdAndDelete(id),
 };
