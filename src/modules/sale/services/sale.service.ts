@@ -1,33 +1,68 @@
-import type { Types } from 'mongoose';
-import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
-import type { OrderItem } from '../models/order.model';
-import { Sale } from '../models/sale.model';
 
-export interface SaleData {
-  client: Types.ObjectId | string;
-  items: OrderItem[];
-  total: number;
-  paid?: number;
-  paymentMethod?: PaymentMethod;
-  note?: string;
-  createdBy?: Types.ObjectId | string;
-}
+import {
+  SaleModel,
+  type Sale,
+  type SaleDocument,
+} from "../models/sale.model";
 
-export const saleService = {
-  create: (data: SaleData) => Sale.create(data),
-  list: () => Sale.find().populate('client').populate('items.product').sort({ createdAt: -1 }),
-  /** Solo los datos de la venta que usa la cuenta corriente del cliente. */
-  listByClient: (client: string) =>
-    Sale.find({ client })
-      .select('total paid note createdAt')
-      .lean<Array<{ _id: Types.ObjectId; total: number; paid: number; note?: string; createdAt: Date }>>(),
+const saleService = {
+  // Crear una visita o venta.
+  create: async (sale: Sale): Promise<SaleDocument> => {
+    return await SaleModel.create(sale);
+  },
 
-  /** Lo que quedó sin pagar de las ventas de cada cliente, sumado en la base. */
-  balancesByClient: () =>
-    Sale.aggregate<{ client: Types.ObjectId; balance: number }>([
-      { $group: { _id: '$client', balance: { $sum: { $subtract: ['$total', '$paid'] } } } },
-      { $project: { _id: 0, client: '$_id', balance: 1 } },
-    ]),
+  // Buscar una visita o venta por su ID.
+  getById: async (id: string): Promise<SaleDocument | null> => {
+    return await SaleModel.findById(id);
+  },
 
-  findById: (id: string) => Sale.findById(id).populate('client').populate('items.product'),
+  // Buscar las visitas de un cliente.
+  findByCliente: async (clientId: string): Promise<SaleDocument[]> => {
+    return await SaleModel.find({ clientId }).sort({ createdAt: -1 });
+  },
+
+  // Buscar las visitas de un cliente en un reparto específico
+  // (misma clave que usaba el índice único: clienteId + fecha + repartoFirma).
+  findByReparto: async (
+    clientId: string,
+    date: string,
+    deliverySignature: string,
+  ): Promise<SaleDocument[]> => {
+    // Orden ascendente: la visita más antigua queda primero.
+    return await SaleModel.find({
+      clientId,
+      date,
+      deliverySignature,
+    }).sort({ createdAt: 1 });
+  },
+
+  // Buscar una venta por su clave de idempotencia.
+  findBySolicitudId: async (
+    requestId: string,
+  ): Promise<SaleDocument | null> => {
+    return await SaleModel.findOne({ requestId });
+  },
+
+  // Listar todas las visitas y ventas.
+  list: async (): Promise<SaleDocument[]> => {
+    return await SaleModel.find().sort({ createdAt: -1 });
+  },
+
+  // Actualizar una visita o venta.
+  update: async (
+    id: string,
+    data: Partial<Sale>,
+  ): Promise<SaleDocument | null> => {
+    return await SaleModel.findByIdAndUpdate(id, data, {
+      new: true,
+      runValidators: true,
+    });
+  },
+
+  // Eliminar una visita o venta.
+  deleteById: async (id: string): Promise<SaleDocument | null> => {
+    return await SaleModel.findByIdAndDelete(id);
+  },
 };
+
+export { saleService };

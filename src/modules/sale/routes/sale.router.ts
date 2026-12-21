@@ -1,28 +1,40 @@
-import { Router } from 'express';
-import { body } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
-import { validate } from '../../../middleware/validator.middleware';
-import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
-import { UserRole } from '../../../shared/enums/role.enum';
-import { saleController } from '../controllers/sale.controller';
+
+import { Router } from "express";
+import { saleController } from "../controllers/sale.controller";
+import { authMiddleware } from "../../../middleware/auth.middleware";
+import { roleMiddleware } from "../../../middleware/role.middleware";
 
 const saleRouter = Router();
 
-saleRouter.use(authenticate);
+// Todas las rutas requieren iniciar sesión.
+saleRouter.use(authMiddleware);
 
-saleRouter.get('/', saleController.list);
-saleRouter.get('/:id', saleController.get);
+// Consultar todas las visitas y ventas.
+saleRouter.get(
+  "/",
+  roleMiddleware("admin", "employee"),
+  saleController.list,
+);
 
+// Consultar el historial de un cliente.
+saleRouter.get(
+  "/client/:clientId",
+  roleMiddleware("admin", "employee"),
+  saleController.findByClient,
+);
+
+// Registrar visitas y ventas.
 saleRouter.post(
-  '/',
-  authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
-  body('client').isMongoId().withMessage('Cliente inválido'),
-  body('items').isArray({ min: 1 }).withMessage('La venta debe tener al menos un producto'),
-  body('total').isFloat({ min: 0 }).withMessage('Total inválido'),
-  body('paymentMethod').optional().isIn(Object.values(PaymentMethod)),
-  validate,
+  "/",
+  roleMiddleware("admin", "employee"),
   saleController.create,
+);
+
+// Actualizar una visita que todavía no tiene compra registrada.
+saleRouter.put(
+  "/:id",
+  roleMiddleware("admin", "employee"),
+  saleController.update,
 );
 
 export { saleRouter };
