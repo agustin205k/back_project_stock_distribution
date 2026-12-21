@@ -1,76 +1,129 @@
-import type { Types } from 'mongoose';
-import { Client } from '../../client/models/client.model';
-import { OrderStatus } from '../../../shared/enums/orderStatus.enum';
-import { Order } from '../../sale/models/order.model';
-import type { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
-import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
-import { Delivery } from '../models/delivery.model';
-import { DeliveryStop } from '../models/deliveryStop.model';
-import { GpsPosition } from '../models/gpsPosition.model';
-import { COMPLETED_VISIT_STATUSES } from '../helpers/visit.helpers';
-import { buildStopStatusUpdate } from '../helpers/visit.helpers';
+import { Types } from "mongoose";
+import {
+  DeliveryModel,
+  type Delivery,
+  type DeliveryDocument,
+  type DeliveryClosing,
+  type DeliveryDay,
+  type DeliveryStage,
+  type DeliveryItem,
+} from "../models/delivery.model";
 
-export interface DeliveryData {
-  driver?: Types.ObjectId | string | null;
-  date?: Date;
-  status?: DeliveryStatus;
-  vehicle?: string;
-  notes?: string;
-}
+type CreationData = Pick<
+  Delivery,
+  "uniqueKey" | "stage" | "date" | "day" | "items" | "userId" | "employee"
+>;
 
-export interface StopData {
-  delivery: Types.ObjectId | string;
-  client: Types.ObjectId | string;
-  order?: Types.ObjectId | string | null;
-  status?: StopStatus;
-  orderIndex?: number;
-  notes?: string;
-}
+type SaveData = {
+  stage: DeliveryStage;
+  date: string;
+  day: DeliveryDay;
+  items: DeliveryItem[];
+};
 
-export const deliveryService = {
-  create: (data: DeliveryData) => Delivery.create(data),
-  list: (filter: Record<string, unknown> = {}) =>
-    Delivery.find(filter).populate('driver', 'name email').sort({ date: -1 }),
-  findById: (id: string) => Delivery.findById(id),
-  updateStatus: (id: string, status: DeliveryStatus, distanceKm?: number) => {
-    const update: { status: DeliveryStatus; distanceKm?: number } = { status };
-    if (typeof distanceKm === 'number') update.distanceKm = distanceKm;
-    return Delivery.findByIdAndUpdate(id, update, { new: true, runValidators: true });
+type ClosingsFilter = {
+  dateFrom?: string;
+  dateTo?: string;
+  day?: DeliveryDay;
+  limit?: number;
+};
+
+const deliveryServices = {
+  // Crear un reparto activo (un solo documento: atómico por sí mismo).
+  create: async (data: CreationData): Promise<DeliveryDocument> => {
+    return await DeliveryModel.create({
+      ...data,
+      status: "active",
+      revision: 0,
+    });
   },
 
-  createStop: (data: StopData) => DeliveryStop.create(data),
-  findClientById: (clientId: string) => Client.findById(clientId),
-  findStopByClient: (deliveryId: string, clientId: string) =>
-    DeliveryStop.findOne({ delivery: deliveryId, client: clientId }),
-  findLastStop: (deliveryId: string) => DeliveryStop.findOne({ delivery: deliveryId }).sort({ orderIndex: -1 }),
-  listStops: (deliveryId: string) =>
-    DeliveryStop.find({ delivery: deliveryId }).populate('client').sort({ orderIndex: 1 }),
-  // Paradas completadas (visitado o no compró) de los clientes dados, en otros repartos y desde `since`.
-  findCompletedStops: (clientIds: string[], excludeDeliveryId: string, since: Date) =>
-    DeliveryStop.find({
-      client: { $in: clientIds },
-      delivery: { $ne: excludeDeliveryId },
-      status: { $in: COMPLETED_VISIT_STATUSES },
-      visitedAt: { $gte: since },
-    }).sort({ visitedAt: -1 }),
-  // Pedidos vinculados a un cliente (no anulados) desde `since`. Solo lectura: no modifica el módulo de ventas.
-  findOrdersByClients: (clientIds: string[], since: Date) =>
-    Order.find({ client: { $in: clientIds }, status: { $ne: OrderStatus.ANULADO }, createdAt: { $gte: since } })
-      .select("client createdAt")
-      .lean<{ client: unknown; createdAt: Date }[]>(),
-  findStopById: (stopId: string) => DeliveryStop.findById(stopId),
-  updateStopStatus: (stopId: string, status: StopStatus) =>
-    DeliveryStop.findByIdAndUpdate(
-      stopId,
-      buildStopStatusUpdate(status),
-      { new: true, runValidators: true },
-    ),
+  findById: async (id: string): Promise<DeliveryDocument | null> => {
+    if (!Types.ObjectId.isValid(id)) {
+      return null;
+    }
 
-  addPosition: (delivery: string, lat: number, lng: number, speed: number | null) =>
-    GpsPosition.create({ delivery, lat, lng, speed }),
-  listPositions: (deliveryId: string, limit: number) =>
-    GpsPosition.find({ delivery: deliveryId }).sort({ at: 1 }).limit(limit),
-  findLatestPosition: (deliveryId: string) =>
-    GpsPosition.findOne({ delivery: deliveryId }).sort({ at: -1 }).select("lat lng speed at"),
-  listAllPositions: (deliveryId: string) => GpsPosition.find({ delivery: deliveryId }).sort({ at: 1 }),
+    return await DeliveryModel.findById(id);
+  },
+
+  findByUniqueKey: async (
+    uniqueKey: string,
+  ): Promise<DeliveryDocument | null> => {
+    return await DeliveryModel.findOne({ uniqueKey });
+  },
+
+  findActive: async (): Promise<DeliveryDocument | null> => {
+    return await DeliveryModel.findOne({ status: "active" });
+  },
+
+  // Guarda el estado del reparto activo sólo si la revisión coincide con
+  // la que conoce el cliente. Devuelve null si no hubo coincidencia
+  // (otro dispositivo guardó antes, o el reparto ya no está activo).
+  saveActive: async (
+    id: string,
+    baseRevision: number,
+    data: SaveData,
+  ): Promise<DeliveryDocument | null> => {
+    return await DeliveryModel.findOneAndUpdate(
+      { _id: id, status: "active", revision: baseRevision },
+      { $set: data, $inc: { revision: 1 } },
+      { new: true, runValidators: true },
+    );
+  },
+
+  // Cierra el reparto activo. Devuelve null si ya no estaba activo.
+  finishActive: async (
+    id: string,
+    items: DeliveryItem[],
+    closing: DeliveryClosing,
+  ): Promise<DeliveryDocument | null> => {
+    return await DeliveryModel.findOneAndUpdate(
+      { _id: id, status: "active" },
+      {
+        $set: { status: "finalizado", stage: "finalizado", items, closing },
+        $inc: { revision: 1 },
+      },
+      { new: true, runValidators: true },
+    );
+  },
+
+  // Cierres históricos: la fecha es texto YYYY-MM-DD, así que $gte/$lte
+  // ordena cronológicamente.
+  listClosings: async (
+    filter: ClosingsFilter,
+  ): Promise<DeliveryDocument[]> => {
+    const query: Record<string, unknown> = { status: "finalizado" };
+
+    if (filter.day) {
+      query.day = filter.day;
+    }
+
+    if (filter.dateFrom || filter.dateTo) {
+      const range: Record<string, string> = {};
+
+      if (filter.dateFrom) {
+        range.$gte = filter.dateFrom;
+      }
+
+      if (filter.dateTo) {
+        range.$lte = filter.dateTo;
+      }
+
+      query.date = range;
+    }
+
+    const finalQuery = DeliveryModel.find(query).sort({
+      date: -1,
+      createdAt: -1,
+    });
+
+    if (filter.limit) {
+      finalQuery.limit(filter.limit);
+    }
+
+    return await finalQuery;
+  },
 };
+
+export { deliveryServices };
+export type { CreationData, SaveData, ClosingsFilter };
