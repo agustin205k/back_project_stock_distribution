@@ -2,7 +2,7 @@ import 'dotenv/config';
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { connectDb } from '../config/connectDb.config';
-import { User } from '../modules/user/models/user.model';
+import { UserModel } from '../modules/user/models/user.model';
 import { UserRole } from '../shared/enums/role.enum';
 
 interface SeedUser {
@@ -20,10 +20,10 @@ const seedUsers: SeedUser[] = [
     role: UserRole.ADMIN,
   },
   {
-    name: 'Chofer',
-    email: (process.env.CHOFER_EMAIL ?? 'chofer@azahares.local').toLowerCase(),
-    password: process.env.CHOFER_PASSWORD ?? 'chofer123',
-    role: UserRole.REPARTIDOR,
+    name: 'Empleado',
+    email: (process.env.EMPLOYEE_EMAIL ?? 'empleado@azahares.local').toLowerCase(),
+    password: process.env.EMPLOYEE_PASSWORD ?? 'empleado123',
+    role: UserRole.EMPLOYEE,
   },
 ];
 
@@ -32,16 +32,16 @@ async function seed() {
 
   for (const user of seedUsers) {
     const passwordHash = await bcrypt.hash(user.password, 10);
-    await User.findOneAndUpdate(
+    await UserModel.findOneAndUpdate(
       { email: user.email },
       {
         name: user.name,
         email: user.email,
-        passwordHash,
+        password: passwordHash,
         role: user.role,
         active: true,
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
     );
     console.log(`Usuario listo: ${user.email} (${user.role})`);
   }
