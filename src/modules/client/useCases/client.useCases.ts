@@ -42,11 +42,13 @@ function validateLocation(data: Partial<Client>): void {
   }
 }
 
-// Envases que se le cargan al cliente y el stock de vacíos al que van.
+// Envases y dispensers que se le cargan al cliente y el stock al que van
+// (los que se entregan vienen vacíos).
 const EMPTY_SKU_OF_CONTAINER = {
   containers12L: "VA-12",
   containers20L: "VA-20",
   sodaContainers: "VA-SODA",
+  naturalDispenser: "DSP-NAT",
 } as const satisfies Record<string, SkuStock>;
 
 type ContainerCounts = Partial<
