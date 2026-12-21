@@ -53,12 +53,12 @@ const stockBalanceServices = {
     const filter: Record<string, unknown> = { _id: STOCK_BALANCES_ID };
 
     if (delta < 0) {
-      filter[`deposito.${sku}`] = { $gte: Math.abs(delta) };
+      filter[`warehouse.${sku}`] = { $gte: Math.abs(delta) };
     }
 
     return await StockBalanceModel.findOneAndUpdate(
       filter,
-      { $inc: { [`deposito.${sku}`]: delta } },
+      { $inc: { [`warehouse.${sku}`]: delta } },
       { new: true, session },
     );
   },

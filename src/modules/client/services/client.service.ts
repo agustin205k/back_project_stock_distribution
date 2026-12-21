@@ -19,8 +19,13 @@ type SubtractionResult =
   | { status: "SIN-ENVASES" };
 
 const clientsServices = {
-  create: async (client: Client): Promise<ClientDocument> => {
-    return await ClientModel.create(client);
+  create: async (
+    client: Client,
+    session?: ClientSession,
+  ): Promise<ClientDocument> => {
+    const [created] = await ClientModel.create([client], { session });
+
+    return created;
   },
 
   getById: async (id: string): Promise<ClientDocument | null> => {
@@ -30,7 +35,7 @@ const clientsServices = {
   // Igual que getById, pero trae también el publicId de la foto (que
   // normalmente no se devuelve).
   getByIdWithPhoto: async (id: string): Promise<ClientDocument | null> => {
-    return await ClientModel.findById(id).select("+fotoPublicId");
+    return await ClientModel.findById(id).select("+photoPublicId");
   },
 
   findByName: async (name: string): Promise<ClientDocument | null> => {
@@ -42,10 +47,12 @@ const clientsServices = {
   update: async (
     id: string,
     client: Partial<Client>,
+    session?: ClientSession,
   ): Promise<ClientDocument | null> => {
     return await ClientModel.findByIdAndUpdate(id, client, {
       new: true,
       runValidators: true,
+      session,
     });
   },
 
