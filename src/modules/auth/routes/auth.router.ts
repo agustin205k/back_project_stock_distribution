@@ -40,6 +40,26 @@ authRouter.post(
   authController.forgotPassword,
 );
 
+const resetPasswordLimit = rateLimit({
+  name: 'reset-password',
+  limit: 10,
+  windowMs: 15 * 60_000,
+  message: 'Demasiados intentos. Esperá unos minutos y volvé a probar.',
+});
+
+authRouter.post(
+  '/reset-password',
+  resetPasswordLimit,
+  body('token').isString().isLength({ min: 64, max: 64 }).isHexadecimal().withMessage('Enlace inválido'),
+  // Misma regla que al crear usuarios.
+  body('password')
+    .isString()
+    .isLength({ min: 6 })
+    .withMessage('La contraseña debe tener al menos 6 caracteres'),
+  validate,
+  authController.resetPassword,
+);
+
 authRouter.get('/me', authenticate, authController.me);
 
 export { authRouter };

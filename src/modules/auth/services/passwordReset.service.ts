@@ -6,4 +6,8 @@ export const passwordResetService = {
     await PasswordReset.deleteMany({ user });
     return PasswordReset.create({ user, tokenHash, expiresAt });
   },
+
+  /** Usa el enlace una sola vez: lo borra al encontrarlo. Devuelve null si no existe o venció. */
+  consume: (tokenHash: string, now: Date) =>
+    PasswordReset.findOneAndDelete({ tokenHash, expiresAt: { $gt: now } }),
 };

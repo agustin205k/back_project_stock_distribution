@@ -16,6 +16,11 @@ export const authController = {
     });
   },
 
+  resetPassword: async (req: Request, res: Response) => {
+    await authUseCases.resetPassword(String(req.body.token), String(req.body.password));
+    res.json({ message: 'Listo, cambiaste tu contraseña. Ya podés iniciar sesión.' });
+  },
+
   me: async (req: Request, res: Response) => {
     if (!req.user) {
       throw new UnauthorizedError();

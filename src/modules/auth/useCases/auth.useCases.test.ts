@@ -23,6 +23,36 @@ function setup(user: unknown) {
   return { saved, mails };
 }
 
+describe('authUseCases.resetPassword', () => {
+  afterEach(() => mock.restoreAll());
+
+  function setupReset(reset: unknown, active = true) {
+    const updates: Array<[string, string]> = [];
+    mock.method(passwordResetService, 'consume', (async () => reset) as never);
+    mock.method(userService, 'findById', (async () => ({ _id: USER_ID, active })) as never);
+    mock.method(userService, 'updatePasswordHash', (async (id: string, hash: string) => {
+      updates.push([id, hash]);
+    }) as never);
+    return updates;
+  }
+
+  it('guarda la contraseña nueva hasheada', async () => {
+    const updates = setupReset({ user: USER_ID });
+    await authUseCases.resetPassword('a'.repeat(64), 'nueva123');
+    assert.equal(updates[0][0], USER_ID);
+    assert.ok(await bcrypt.compare('nueva123', updates[0][1]));
+  });
+
+  it('rechaza enlaces vencidos, usados o de usuarios inactivos', async () => {
+    let updates = setupReset(null);
+    await assert.rejects(authUseCases.resetPassword('a'.repeat(64), 'nueva123'), /venció/);
+    mock.restoreAll();
+    updates = setupReset({ user: USER_ID }, false);
+    await assert.rejects(authUseCases.resetPassword('a'.repeat(64), 'nueva123'), /venció/);
+    assert.equal(updates.length, 0);
+  });
+});
+
 describe('authUseCases.requestPasswordReset', () => {
   afterEach(() => mock.restoreAll());
 

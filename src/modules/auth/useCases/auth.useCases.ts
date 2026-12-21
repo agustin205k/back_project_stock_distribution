@@ -1,12 +1,20 @@
 import { mailer } from '../../../config/mailer.config';
-import { NotFoundError } from '../../../shared/errors/app.error';
+import bcrypt from 'bcrypt';
+import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
 import { parseAllowedOrigins } from '../../../shared/utils/cors.util';
 import { userService } from '../../user/services/user.service';
-import { buildResetEmail, buildResetLink, createResetToken } from '../helpers/passwordReset.helpers';
+import {
+  buildResetEmail,
+  buildResetLink,
+  createResetToken,
+  hashResetToken,
+} from '../helpers/passwordReset.helpers';
 import { authService } from '../services/auth.service';
 import { passwordResetService } from '../services/passwordReset.service';
 
 export const RESET_MINUTES = 30;
+// Igual que al crear usuarios.
+const SALT_ROUNDS = 10;
 
 /** URL del front: FRONTEND_URL o, si no está, el primer origen de CORS. */
 const frontendUrl = () => process.env.FRONTEND_URL || parseAllowedOrigins(process.env.CORS_ORIGIN)[0];
@@ -44,6 +52,18 @@ export const authUseCases = {
     } catch (error) {
       console.error('No se pudo mandar el mail para cambiar la contraseña', error);
     }
+  },
+
+  /** Cambia la contraseña con el token del mail. El enlace sirve una sola vez. */
+  async resetPassword(token: string, password: string) {
+    const invalid = new BadRequestError('El enlace no es válido o venció. Pedí uno nuevo.');
+    const reset = await passwordResetService.consume(hashResetToken(token), new Date());
+    if (!reset) throw invalid;
+
+    const user = await userService.findById(String(reset.user));
+    if (!user || !user.active) throw invalid;
+
+    await userService.updatePasswordHash(String(reset.user), await bcrypt.hash(password, SALT_ROUNDS));
   },
 
   async profile(userId: string) {
