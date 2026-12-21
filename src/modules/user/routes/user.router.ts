@@ -3,6 +3,8 @@ import { Router } from "express";
 import { userController } from "../controllers/user.controller";
 import { authMiddleware } from "../../../middleware/auth.middleware";
 import { roleMiddleware } from "../../../middleware/role.middleware";
+import { validateFields } from "../../../middleware/validateFields.middleware";
+import { registerUserValidator } from "../validators/user.validator";
 
 const userRouter = Router();
 
@@ -11,6 +13,8 @@ userRouter.post(
   "/register",
   authMiddleware,
   roleMiddleware("admin"),
+  registerUserValidator,
+  validateFields,
   userController.register,
 );
 
