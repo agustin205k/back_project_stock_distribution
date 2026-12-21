@@ -55,6 +55,9 @@ interface PaymentMethodTotals {
   collectedToday: number;
   toCollect: number;
   grandTotal: number;
+  // Deudas de otros días cobradas durante el reparto (ya incluidas en
+  // collectedToday).
+  debtCollected?: number;
 }
 
 interface DeliveryClosing {
@@ -137,6 +140,7 @@ const paymentMethodTotalsSchema = new Schema<PaymentMethodTotals>(
     collectedToday: { type: Number, required: true },
     toCollect: { type: Number, required: true },
     grandTotal: { type: Number, required: true },
+    debtCollected: { type: Number, default: 0 },
   },
   { _id: false },
 );

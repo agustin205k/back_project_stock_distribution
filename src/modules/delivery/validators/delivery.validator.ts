@@ -135,6 +135,12 @@ const finishDeliveryValidator = [
       .toFloat(),
   ),
 
+  body("paymentMethodTotals.debtCollected")
+    .optional()
+    .isFloat({ min: 0 })
+    .withMessage("paymentMethodTotals.debtCollected debe ser un número")
+    .toFloat(),
+
   body("hasDifferences")
     .isBoolean({ strict: true })
     .withMessage("hasDifferences debe ser verdadero o falso"),

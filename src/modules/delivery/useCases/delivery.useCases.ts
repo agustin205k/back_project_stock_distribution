@@ -290,6 +290,7 @@ function toClosingRecord(delivery: DeliveryDocument): ClosingRecord {
       collectedToday: closing.paymentMethodTotals.collectedToday,
       toCollect: closing.paymentMethodTotals.toCollect,
       grandTotal: closing.paymentMethodTotals.grandTotal,
+      debtCollected: closing.paymentMethodTotals.debtCollected ?? 0,
     },
     hasDifferences: closing.hasDifferences,
     differenceReason: closing.differenceReason,
