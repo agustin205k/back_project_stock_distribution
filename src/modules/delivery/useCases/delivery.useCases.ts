@@ -3,6 +3,7 @@ import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors/app.error';
 import type { AuthenticatedUser } from '../../../middleware/jwt.middleware';
+import { deliveryOrderUseCases } from './deliveryOrder.useCases';
 import { deliveryService, type DeliveryData, type StopData } from '../services/delivery.service';
 import { computeDistanceKm } from '../helpers/delivery.helpers';
 import {
@@ -92,6 +93,7 @@ export const deliveryUseCases = {
       throw new NotFoundError('Parada no encontrada');
     }
     await assertCanAccessDelivery(String(stop.delivery), user);
+    await deliveryOrderUseCases.assertCanReactivate(stop, status);
     return deliveryService.updateStopStatus(stopId, status);
   },
 

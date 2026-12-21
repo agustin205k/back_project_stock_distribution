@@ -3,6 +3,7 @@ import type { AuthenticatedUser } from '../../../middleware/jwt.middleware';
 import { BadRequestError } from '../../../shared/errors/app.error';
 import { parseClientIds } from '../helpers/clientStatus.helpers';
 import { deliveryUseCases } from '../useCases/delivery.useCases';
+import { deliveryOrderUseCases } from '../useCases/deliveryOrder.useCases';
 
 export const deliveryController = {
   list: async (req: Request, res: Response) => {
@@ -39,6 +40,12 @@ export const deliveryController = {
         req.user as unknown as AuthenticatedUser,
       ),
     );
+  },
+
+  addOrder: async (req: Request, res: Response) => {
+    res
+      .status(201)
+      .json(await deliveryOrderUseCases.addOrder(String(req.params.id), String(req.body.order)));
   },
 
   updateStopStatus: async (req: Request, res: Response) => {
