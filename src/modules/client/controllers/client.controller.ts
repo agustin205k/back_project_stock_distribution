@@ -5,7 +5,10 @@ import { clientUseCases } from "../useCases/client.useCases";
 const clientController = {
   create: async (req: Request, res: Response): Promise<void> => {
     try {
-      const client = await clientUseCases.create(req.body);
+      const client = await clientUseCases.create(
+        req.body,
+        (res.locals.user as { id: string }).id,
+      );
 
       res.status(201).json({
         message: "Cliente creado con éxito",
@@ -86,7 +89,11 @@ const clientController = {
     try {
       const id = String(req.params.id);
 
-      const client = await clientUseCases.update(id, req.body);
+      const client = await clientUseCases.update(
+        id,
+        req.body,
+        (res.locals.user as { id: string }).id,
+      );
 
       res.status(200).json({
         message: "Cliente actualizado con éxito",

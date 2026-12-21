@@ -4,6 +4,11 @@ import {
   type ClientDocument,
 } from "../models/client.model";
 import { clientsServices } from "../services/client.service";
+import { Types, type ClientSession } from "mongoose";
+import { stockMovementServices } from "../../inventory/services/stockMovement.service";
+import { stockBalanceServices } from "../../inventory/services/stockBalance.service";
+import type { SkuStock } from "../../inventory/models/stockMovement.model";
+import { withTransaction } from "../../../shared/utils/withTransaction";
 import { cloudinaryServices } from "../../../shared/services/cloudinary.service";
 
 const CLIENTS_FOLDER = "clientes";
@@ -37,8 +42,58 @@ function validateLocation(data: Partial<Client>): void {
   }
 }
 
+// Envases que se le cargan al cliente y el stock de vacíos al que van.
+const EMPTY_SKU_OF_CONTAINER = {
+  containers12L: "VA-12",
+  containers20L: "VA-20",
+  sodaContainers: "VA-SODA",
+} as const satisfies Record<string, SkuStock>;
+
+type ContainerCounts = Partial<
+  Record<keyof typeof EMPTY_SKU_OF_CONTAINER, number>
+>;
+
+// Suma al stock de vacíos los envases que se cargaron de más en el cliente.
+// Si la cantidad baja no se resta nada: devolver envases es otro movimiento.
+async function addContainersToEmptyStock(
+  clientId: string,
+  clientName: string,
+  previous: ContainerCounts,
+  next: ContainerCounts,
+  userId: string,
+  session: ClientSession,
+): Promise<void> {
+  for (const field of Object.keys(
+    EMPTY_SKU_OF_CONTAINER,
+  ) as (keyof typeof EMPTY_SKU_OF_CONTAINER)[]) {
+    const delta = (Number(next[field]) || 0) - (Number(previous[field]) || 0);
+
+    if (delta <= 0) continue;
+
+    const sku = EMPTY_SKU_OF_CONTAINER[field];
+
+    await stockBalanceServices.getOrCreate(session);
+
+    await stockMovementServices.create(
+      {
+        date: new Date(),
+        type: "ajuste",
+        sku,
+        quantity: delta,
+        origin: `cliente:${clientId}`,
+        destination: "deposito",
+        reason: `Envases cargados al cliente ${clientName}`,
+        userId: new Types.ObjectId(userId),
+      },
+      session,
+    );
+
+    await stockBalanceServices.applyDelta(sku, delta, session);
+  }
+}
+
 const clientUseCases = {
-  create: async (client: Client): Promise<ClientDocument> => {
+  create: async (client: Client, userId: string): Promise<ClientDocument> => {
     validateLocation(client);
 
     const existingClient = await clientsServices.findByName(
@@ -49,7 +104,23 @@ const clientUseCases = {
       throw new Error("CLIENTE-ALREADY-EXISTS");
     }
 
-    return await clientsServices.create(withoutPhotoFields(client));
+    return await withTransaction(async (session) => {
+      const created = await clientsServices.create(
+        withoutPhotoFields(client),
+        session,
+      );
+
+      await addContainersToEmptyStock(
+        String(created._id),
+        created.name,
+        {},
+        created,
+        userId,
+        session,
+      );
+
+      return created;
+    });
   },
 
   findById: async (id: string): Promise<ClientDocument> => {
@@ -69,6 +140,7 @@ const clientUseCases = {
   update: async (
     id: string,
     data: Partial<Client>,
+    userId: string,
   ): Promise<ClientDocument> => {
     data = withoutPhotoFields(data);
 
@@ -93,13 +165,30 @@ const clientUseCases = {
       }
     }
 
-    const updatedClient = await clientsServices.update(id, data);
+    const previousContainers = {
+      containers12L: foundClient.containers12L,
+      containers20L: foundClient.containers20L,
+      sodaContainers: foundClient.sodaContainers,
+    };
 
-    if (!updatedClient) {
-      throw new Error("CLIENTE-NOT-FOUND");
-    }
+    return await withTransaction(async (session) => {
+      const updatedClient = await clientsServices.update(id, data, session);
 
-    return updatedClient;
+      if (!updatedClient) {
+        throw new Error("CLIENTE-NOT-FOUND");
+      }
+
+      await addContainersToEmptyStock(
+        id,
+        updatedClient.name,
+        previousContainers,
+        updatedClient,
+        userId,
+        session,
+      );
+
+      return updatedClient;
+    });
   },
 
   // Sube (o reemplaza) la foto de la casa. Primero se sube la nueva: si algo
