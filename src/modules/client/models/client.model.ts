@@ -1,4 +1,5 @@
 import { Schema, model, type Types } from 'mongoose';
+import { DeliveryDay } from '../../../shared/enums/deliveryDay.enum';
 
 export interface IClient {
   name: string;
@@ -12,6 +13,8 @@ export interface IClient {
   department?: string | null;
   /** Configuración de reparto (días) de su municipio. La asigna el servidor. */
   zone?: Types.ObjectId | null;
+  /** Día de la semana en que se le reparte (uno solo). El reparto de ese día lo propone. */
+  deliveryDay: DeliveryDay | null;
   creditLimit: number;
   notes?: string;
   active: boolean;
@@ -27,6 +30,7 @@ const clientSchema = new Schema<IClient>(
     municipality: { type: String, default: null },
     department: { type: String, default: null },
     zone: { type: Schema.Types.ObjectId, ref: 'Zone', default: null },
+    deliveryDay: { type: String, enum: [...Object.values(DeliveryDay), null], default: null },
     creditLimit: { type: Number, default: 0, min: 0 },
     notes: { type: String, trim: true },
     active: { type: Boolean, default: true },
