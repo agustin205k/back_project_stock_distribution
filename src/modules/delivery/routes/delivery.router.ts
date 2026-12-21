@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { body, query } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { authorize } from '../../../middleware/authorize.middleware';
 import { authenticate } from '../../../middleware/jwt.middleware';
 import { validate } from '../../../middleware/validator.middleware';
@@ -33,6 +33,17 @@ deliveryRouter.patch(
 );
 
 deliveryRouter.get('/:id/stops', deliveryController.listStops);
+
+// Con `order` en el cuerpo, la parada sale del pedido: se valida y se toma su cliente.
+deliveryRouter.post(
+  '/:id/stops',
+  (req, _res, next) => next(req.body?.order ? undefined : 'route'),
+  authorize(UserRole.ADMIN),
+  param('id').isMongoId().withMessage('Reparto inválido'),
+  body('order').isMongoId().withMessage('Pedido inválido'),
+  validate,
+  deliveryController.addOrder,
+);
 
 deliveryRouter.post(
   '/:id/stops',
