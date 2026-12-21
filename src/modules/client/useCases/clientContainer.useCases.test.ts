@@ -18,7 +18,9 @@ type MockContext = { mock: { method: typeof import('node:test').mock.method } };
 
 function record(container: string, delivered: number, returned = 0, missing = 0, day = 1) {
   return {
-    container: { _id: container, name: container === SIFON ? 'Sifón' : 'Bidón' },
+    kind: 'container' as const,
+    itemId: container,
+    name: container === SIFON ? 'Sifón' : 'Bidón',
     delivered,
     returned,
     missing,
@@ -64,7 +66,9 @@ describe('summarizeContainers', () => {
     const result = summarizeContainers([
       record(SIFON, 2),
       {
-        product: { _id: DISPENSER, name: 'Dispenser frío/calor' },
+        kind: 'product' as const,
+        itemId: DISPENSER,
+        name: 'Dispenser frío/calor',
         delivered: 1,
         returned: 0,
         missing: 0,
@@ -79,6 +83,13 @@ describe('summarizeContainers', () => {
         ['product', 'Dispenser frío/calor', 1],
       ],
     );
+  });
+
+  it('un envase o producto borrado conserva su tipo', () => {
+    const result = summarizeContainers([
+      { kind: 'product', itemId: DISPENSER, name: null, delivered: 1, returned: 0, missing: 0, createdAt: new Date() },
+    ]);
+    assert.equal(result.balances[0].name, 'Producto eliminado');
   });
 
   it('no muestra los envases que ya devolvió todos', () => {

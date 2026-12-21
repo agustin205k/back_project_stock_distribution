@@ -3,11 +3,11 @@ import type { ContainerLossReason } from '../models/clientContainer.model';
 /** Qué se le prestó al cliente: un envase o un producto (por ejemplo un dispenser). */
 export type HeldItemKind = 'container' | 'product';
 
-type Ref = { _id: unknown; name?: string } | string | null | undefined | unknown;
-
+/** Un registro ya resuelto: qué es, su id y su nombre (null si el envase o producto se borró). */
 export interface ContainerRecord {
-  container?: Ref;
-  product?: Ref;
+  kind: HeldItemKind;
+  itemId: string;
+  name: string | null;
   delivered: number;
   returned: number;
   missing: number;
@@ -39,20 +39,6 @@ const DELETED_NAME: Record<HeldItemKind, string> = {
   product: 'Producto eliminado',
 };
 
-function refInfo(ref: Ref, kind: HeldItemKind): { id: string; name: string } {
-  if (ref && typeof ref === 'object' && '_id' in ref) {
-    const named = ref as { _id: unknown; name?: string };
-    return { id: String(named._id), name: named.name ?? DELETED_NAME[kind] };
-  }
-  return { id: String(ref), name: DELETED_NAME[kind] };
-}
-
-/** Envase o producto del registro. */
-export function recordItem(record: ContainerRecord): { kind: HeldItemKind; id: string; name: string } {
-  const kind: HeldItemKind = record.product ? 'product' : 'container';
-  return { kind, ...refInfo(kind === 'product' ? record.product : record.container, kind) };
-}
-
 /** Clave única de un envase o producto, para no mezclar ids de las dos colecciones. */
 export function itemKey(kind: HeldItemKind, id: string): string {
   return `${kind}:${id}`;
@@ -65,9 +51,10 @@ export function summarizeContainers(records: ContainerRecord[]) {
   let lastVisitAt: Date | null = null;
 
   for (const record of records) {
-    const { kind, id, name } = recordItem(record);
-    const key = itemKey(kind, id);
-    const balance = balances.get(key) ?? { kind, itemId: id, name, held: 0 };
+    const { kind, itemId } = record;
+    const name = record.name ?? DELETED_NAME[kind];
+    const key = itemKey(kind, itemId);
+    const balance = balances.get(key) ?? { kind, itemId, name, held: 0 };
     balance.held += record.delivered - record.returned - record.missing;
     balances.set(key, balance);
 
@@ -75,7 +62,7 @@ export function summarizeContainers(records: ContainerRecord[]) {
       exceptions.push({
         date: record.createdAt,
         kind,
-        itemId: id,
+        itemId,
         name,
         quantity: record.missing,
         reason: record.missingReason ?? null,
@@ -100,8 +87,7 @@ export function summarizeContainers(records: ContainerRecord[]) {
 export function heldByItem(records: ContainerRecord[]): Map<string, number> {
   const held = new Map<string, number>();
   for (const record of records) {
-    const { kind, id } = recordItem(record);
-    const key = itemKey(kind, id);
+    const key = itemKey(record.kind, record.itemId);
     held.set(key, (held.get(key) ?? 0) + record.delivered - record.returned - record.missing);
   }
   return held;

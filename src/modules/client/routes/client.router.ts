@@ -18,6 +18,9 @@ clientRouter.use(authenticate);
 
 const idParam = param('id').isMongoId().withMessage('Id inválido');
 
+const DELIVERY_DAYS: string[] = Object.values(DeliveryDay);
+const LOSS_REASONS: string[] = Object.values(ContainerLossReason);
+
 /** Validaciones de los campos opcionales, compartidas entre alta y edición. */
 const optionalFieldValidators = [
   body('phone').optional().isString().withMessage('Teléfono inválido'),
@@ -31,10 +34,11 @@ const optionalFieldValidators = [
   // Departamento y zona de reparto los calcula el servidor a partir del municipio.
   body('department').not().exists().withMessage('El departamento se calcula según el municipio'),
   body('zone').not().exists().withMessage('La zona de reparto se calcula según el municipio'),
-  // Un solo día de reparto por cliente; null lo deja sin día.
+  // Un solo día de reparto por cliente; null lo deja sin día. Se valida a mano porque isIn
+  // revisa cada elemento de una lista y dejaría pasar ['MARTES', 'JUEVES'].
   body('deliveryDay')
     .optional({ values: 'null' })
-    .isIn(Object.values(DeliveryDay))
+    .custom((day: unknown) => typeof day === 'string' && DELIVERY_DAYS.includes(day))
     .withMessage('Día de reparto inválido'),
   body('creditLimit').optional().isFloat({ min: 0 }).withMessage('Límite inválido').toFloat(),
 ];
@@ -132,7 +136,7 @@ clientRouter.post(
   quantity('missing'),
   body('items.*.missingReason')
     .optional({ values: 'null' })
-    .isIn(Object.values(ContainerLossReason))
+    .custom((reason: unknown) => typeof reason === 'string' && LOSS_REASONS.includes(reason))
     .withMessage('Motivo inválido'),
   body('items.*.note').optional().isString().trim().isLength({ max: 300 }).withMessage('Nota inválida'),
   // Las cantidades que no se mandan valen 0.
