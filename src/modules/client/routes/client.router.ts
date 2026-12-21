@@ -3,11 +3,14 @@ import { body, param } from 'express-validator';
 import { authorize } from '../../../middleware/authorize.middleware';
 import { authenticate } from '../../../middleware/jwt.middleware';
 import { validate } from '../../../middleware/validator.middleware';
+import { DeliveryDay } from '../../../shared/enums/deliveryDay.enum';
 import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 import { UserRole } from '../../../shared/enums/role.enum';
 import { MUNICIPALITY_CODES } from '../../department/helpers/department.helpers';
 import { clientController } from '../controllers/client.controller';
 import { clientAccountController } from '../controllers/clientAccount.controller';
+import { clientContainerController } from '../controllers/clientContainer.controller';
+import { ContainerLossReason } from '../models/clientContainer.model';
 
 const clientRouter = Router();
 
@@ -28,6 +31,11 @@ const optionalFieldValidators = [
   // Departamento y zona de reparto los calcula el servidor a partir del municipio.
   body('department').not().exists().withMessage('El departamento se calcula según el municipio'),
   body('zone').not().exists().withMessage('La zona de reparto se calcula según el municipio'),
+  // Un solo día de reparto por cliente; null lo deja sin día.
+  body('deliveryDay')
+    .optional({ values: 'null' })
+    .isIn(Object.values(DeliveryDay))
+    .withMessage('Día de reparto inválido'),
   body('creditLimit').optional().isFloat({ min: 0 }).withMessage('Límite inválido').toFloat(),
 ];
 
@@ -91,6 +99,48 @@ clientRouter.post(
   body('note').optional().isString().trim().isLength({ max: 200 }).withMessage('Nota inválida'),
   validate,
   clientAccountController.registerMovement,
+);
+
+// ---------- Envases del cliente ----------
+
+clientRouter.get('/:id/containers', idParam, validate, clientContainerController.get);
+
+const quantity = (field: string) =>
+  body(`items.*.${field}`)
+    .optional()
+    .isInt({ min: 0, max: 10_000 })
+    .withMessage('Las cantidades deben ser números enteros de 0 o más')
+    .toInt();
+
+clientRouter.post(
+  '/:id/containers',
+  authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
+  idParam,
+  body('stop').optional({ values: 'null' }).isMongoId().withMessage('Parada inválida'),
+  body('items').isArray({ min: 1, max: 50 }).withMessage('Indicá los envases o productos de la visita'),
+  // Cada ítem es un envase o un producto prestado (por ejemplo un dispenser).
+  body('items.*.container').optional({ values: 'null' }).isMongoId().withMessage('Envase inválido'),
+  body('items.*.product').optional({ values: 'null' }).isMongoId().withMessage('Producto inválido'),
+  body('items.*').custom((item: { container?: unknown; product?: unknown }) => {
+    if (!item.container === !item.product) {
+      throw new Error('Cada ítem es un envase o un producto');
+    }
+    return true;
+  }),
+  quantity('delivered'),
+  quantity('returned'),
+  quantity('missing'),
+  body('items.*.missingReason')
+    .optional({ values: 'null' })
+    .isIn(Object.values(ContainerLossReason))
+    .withMessage('Motivo inválido'),
+  body('items.*.note').optional().isString().trim().isLength({ max: 300 }).withMessage('Nota inválida'),
+  // Las cantidades que no se mandan valen 0.
+  body('items').customSanitizer((items: Record<string, unknown>[]) =>
+    items.map((item) => ({ delivered: 0, returned: 0, missing: 0, ...item })),
+  ),
+  validate,
+  clientContainerController.registerVisit,
 );
 
 export { clientRouter };

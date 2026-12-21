@@ -1,5 +1,6 @@
 import type { Types } from 'mongoose';
 import { Client } from '../models/client.model';
+import type { DeliveryDay } from '../../../shared/enums/deliveryDay.enum';
 
 export interface ClientData {
   name: string;
@@ -10,6 +11,7 @@ export interface ClientData {
   municipality?: string | null;
   department?: string | null;
   zone?: Types.ObjectId | string | null;
+  deliveryDay?: DeliveryDay | null;
   creditLimit?: number;
   notes?: string;
   active?: boolean;
