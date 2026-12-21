@@ -1,23 +1,87 @@
-import type { Types } from 'mongoose';
-import { Client } from '../models/client.model';
 
-export interface ClientData {
-  name: string;
-  phone?: string;
-  address?: string;
-  lat?: number;
-  lng?: number;
-  zone?: Types.ObjectId | string | null;
-  creditLimit?: number;
-  notes?: string;
-  active?: boolean;
-}
+import type { ClientSession } from "mongoose";
+import {
+  type Client,
+  ClientModel,
+  type ClientDocument,
+} from "../models/client.model";
 
-export const clientService = {
-  create: (data: ClientData) => Client.create(data),
-  list: () => Client.find().populate('zone').sort({ name: 1 }),
-  findById: (id: string) => Client.findById(id).populate('zone'),
-  update: (id: string, data: Partial<ClientData>) =>
-    Client.findByIdAndUpdate(id, data, { new: true, runValidators: true }).populate('zone'),
-  remove: (id: string) => Client.findByIdAndDelete(id),
+type ContainerField =
+  | "sodaContainers"
+  | "containers12L"
+  | "containers20L"
+  | "naturalDispenser"
+  | "hotColdDispenser";
+
+type SubtractionResult =
+  | { status: "ok"; client: ClientDocument }
+  | { status: "NOT-FOUND" }
+  | { status: "SIN-ENVASES" };
+
+const clientsServices = {
+  create: async (client: Client): Promise<ClientDocument> => {
+    return await ClientModel.create(client);
+  },
+
+  getById: async (id: string): Promise<ClientDocument | null> => {
+    return await ClientModel.findById(id);
+  },
+
+  // Igual que getById, pero trae también el publicId de la foto (que
+  // normalmente no se devuelve).
+  getByIdWithPhoto: async (id: string): Promise<ClientDocument | null> => {
+    return await ClientModel.findById(id).select("+fotoPublicId");
+  },
+
+  findByName: async (name: string): Promise<ClientDocument | null> => {
+    return await ClientModel.findOne({
+      name: { $regex: `^${name}$`, $options: "i" },
+    });
+  },
+
+  update: async (
+    id: string,
+    client: Partial<Client>,
+  ): Promise<ClientDocument | null> => {
+    return await ClientModel.findByIdAndUpdate(id, client, {
+      new: true,
+      runValidators: true,
+    });
+  },
+
+  list: async (): Promise<ClientDocument[]> => {
+    return await ClientModel.find();
+  },
+
+  deleteById: async (id: string): Promise<ClientDocument | null> => {
+    return await ClientModel.findByIdAndDelete(id);
+  },
+
+  subtractContainers: async (
+    id: string,
+    campo: ContainerField,
+    quantity: number,
+    session?: ClientSession,
+  ): Promise<SubtractionResult> => {
+    const exists = await ClientModel.findById(id).session(session ?? null);
+
+    if (!exists) {
+      return { status: "NOT-FOUND" };
+    }
+
+    const client = await ClientModel.findOneAndUpdate(
+      { _id: id, [campo]: { $gte: quantity } },
+      { $inc: { [campo]: -quantity } },
+      { new: true, session },
+    );
+
+    if (!client) {
+      return { status: "SIN-ENVASES" };
+    }
+
+    return { status: "ok", client };
+  },
 };
+
+export { clientsServices };
+export type { ContainerField, SubtractionResult };
