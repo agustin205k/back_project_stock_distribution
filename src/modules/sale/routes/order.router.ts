@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { body } from 'express-validator';
+import { body, param } from 'express-validator';
 import { authorize } from '../../../middleware/authorize.middleware';
 import { authenticate } from '../../../middleware/jwt.middleware';
 import { validate } from '../../../middleware/validator.middleware';
@@ -32,6 +32,15 @@ orderRouter.patch(
   body('status').isIn(Object.values(OrderStatus)).withMessage('Estado inválido'),
   validate,
   orderController.updateStatus,
+);
+
+orderRouter.patch(
+  '/:id/client',
+  authorize(UserRole.ADMIN),
+  param('id').isMongoId().withMessage('Pedido inválido'),
+  body('client').isMongoId().withMessage('Cliente inválido'),
+  validate,
+  orderController.linkClient,
 );
 
 orderRouter.delete('/:id', authorize(UserRole.ADMIN), orderController.remove);

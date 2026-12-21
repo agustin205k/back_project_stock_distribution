@@ -3,7 +3,7 @@ import { Client } from '../../client/models/client.model';
 import { OrderStatus } from '../../../shared/enums/orderStatus.enum';
 import { Order } from '../../sale/models/order.model';
 import type { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
-import type { StopStatus } from '../../../shared/enums/stopStatus.enum';
+import { StopStatus } from '../../../shared/enums/stopStatus.enum';
 import { Delivery } from '../models/delivery.model';
 import { DeliveryStop } from '../models/deliveryStop.model';
 import { GpsPosition } from '../models/gpsPosition.model';
@@ -75,6 +75,15 @@ export const deliveryService = {
       buildStopStatusUpdate(status),
       { returnDocument: 'after', runValidators: true },
     ),
+  /** Parada de un pedido que sigue en la ruta (no omitida), sin contar `exceptStop`. */
+  findActiveStopByOrder: (orderId: string, exceptStop?: string) =>
+    DeliveryStop.findOne({
+      order: orderId,
+      status: { $ne: StopStatus.OMITIDO },
+      ...(exceptStop ? { _id: { $ne: exceptStop } } : {}),
+    }),
+  attachOrder: (stopId: string, orderId: string) =>
+    DeliveryStop.findByIdAndUpdate(stopId, { order: orderId }, { returnDocument: 'after', runValidators: true }),
 
   addPosition: (delivery: string, lat: number, lng: number, speed: number | null) =>
     GpsPosition.create({ delivery, lat, lng, speed }),
