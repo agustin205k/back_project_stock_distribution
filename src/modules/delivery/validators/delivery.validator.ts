@@ -29,26 +29,26 @@ const validateDeliveryItems = (campo: string) => [
     .withMessage("price debe ser un número mayor o igual que cero")
     .toFloat(),
 
-  body(`${campo}.*.salida`)
+  body(`${campo}.*.outgoing`)
     .isInt({ min: 0 })
-    .withMessage("salida debe ser un entero mayor o igual que cero")
+    .withMessage("outgoing debe ser un entero mayor o igual que cero")
     .toInt(),
 
-  body(`${campo}.*.vueltaLlenos`)
+  body(`${campo}.*.returnedFull`)
     .isInt({ min: 0 })
-    .withMessage("vueltaLlenos debe ser un entero mayor o igual que cero")
+    .withMessage("returnedFull debe ser un entero mayor o igual que cero")
     .toInt(),
 
-  body(`${campo}.*.vueltaVacios`)
+  body(`${campo}.*.returnedEmpty`)
     .isInt({ min: 0 })
-    .withMessage("vueltaVacios debe ser un entero mayor o igual que cero")
+    .withMessage("returnedEmpty debe ser un entero mayor o igual que cero")
     .toInt(),
 ];
 
 const commonFields = [
   body("date")
     .matches(/^\d{4}-\d{2}-\d{2}$/)
-    .withMessage("fecha debe tener formato YYYY-MM-DD"),
+    .withMessage("date debe tener formato YYYY-MM-DD"),
 
   body("day")
     .isIn(DELIVERY_DAYS as unknown as string[])
@@ -72,10 +72,10 @@ const createDeliveryValidator = [
   body("employee")
     .optional()
     .isString()
-    .withMessage("empleado debe ser un texto")
+    .withMessage("employee debe ser un texto")
     .trim()
     .isLength({ max: 200 })
-    .withMessage("empleado no puede superar los 200 caracteres"),
+    .withMessage("employee no puede superar los 200 caracteres"),
 
   ...validateDeliveryItems("items"),
 ];
@@ -113,12 +113,12 @@ const finishDeliveryValidator = [
 
   body("saleTotal")
     .isFloat()
-    .withMessage("totalVenta debe ser un número")
+    .withMessage("saleTotal debe ser un número")
     .toFloat(),
 
   body("paymentMethodTotals")
     .isObject()
-    .withMessage("totalesMedioPago debe ser un objeto"),
+    .withMessage("paymentMethodTotals debe ser un objeto"),
 
   ...[
     "efectivo",
@@ -129,41 +129,41 @@ const finishDeliveryValidator = [
     "toCollect",
     "grandTotal",
   ].map((campo) =>
-    body(`totalesMedioPago.${campo}`)
+    body(`paymentMethodTotals.${campo}`)
       .isFloat()
-      .withMessage(`totalesMedioPago.${campo} debe ser un número`)
+      .withMessage(`paymentMethodTotals.${campo} debe ser un número`)
       .toFloat(),
   ),
 
   body("hasDifferences")
     .isBoolean({ strict: true })
-    .withMessage("tieneDiferencias debe ser verdadero o falso"),
+    .withMessage("hasDifferences debe ser verdadero o falso"),
 
   body("differenceReason")
     .optional()
     .isString()
-    .withMessage("motivoDiferencia debe ser un texto")
+    .withMessage("differenceReason debe ser un texto")
     .isLength({ max: 200 })
-    .withMessage("motivoDiferencia no puede superar los 200 caracteres"),
+    .withMessage("differenceReason no puede superar los 200 caracteres"),
 
   body("differenceDetail")
     .optional()
     .isString()
-    .withMessage("detalleDiferencia debe ser un texto")
+    .withMessage("differenceDetail debe ser un texto")
     .isLength({ max: 1000 })
-    .withMessage("detalleDiferencia no puede superar los 1000 caracteres"),
+    .withMessage("differenceDetail no puede superar los 1000 caracteres"),
 ];
 
 const listClosingsValidator = [
   query("dateFrom")
     .optional()
     .matches(/^\d{4}-\d{2}-\d{2}$/)
-    .withMessage("fechaDesde debe tener formato YYYY-MM-DD"),
+    .withMessage("dateFrom debe tener formato YYYY-MM-DD"),
 
   query("dateTo")
     .optional()
     .matches(/^\d{4}-\d{2}-\d{2}$/)
-    .withMessage("fechaHasta debe tener formato YYYY-MM-DD"),
+    .withMessage("dateTo debe tener formato YYYY-MM-DD"),
 
   query("day")
     .optional()
