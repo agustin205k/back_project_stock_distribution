@@ -1,65 +1,48 @@
-import { Router } from 'express';
-import { body, param } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
-import { validate } from '../../../middleware/validator.middleware';
-import { UserRole } from '../../../shared/enums/role.enum';
-import { ProductCategory } from '../../../shared/enums/productCategory.enum';
-import { productController } from '../controllers/product.controller';
+
+import { Router } from "express";
+import { productControllers } from "../controllers/product.controller";
+import {
+  createProductValidator,
+  actualizarProductoValidator,
+} from "../validators/product.validator";
+import { validateFields } from "../../../middleware/validateFields.middleware";
+import { authMiddleware } from "../../../middleware/auth.middleware";
+import { roleMiddleware } from "../../../middleware/role.middleware";
+import { uploadImageMiddleware } from "../../../middleware/upload.middleware";
 
 const productRouter = Router();
 
-productRouter.use(authenticate);
+// Todas las rutas de productos requieren iniciar sesión.
+productRouter.use(authMiddleware);
 
-const idParam = param('id').isMongoId().withMessage('Id inválido');
+// Consultar productos: también los empleados (necesitan iniciar el reparto).
+productRouter.get(
+  "/",
+  roleMiddleware("admin", "employee"),
+  productControllers.list,
+);
 
-/** Validaciones de los campos opcionales, compartidas entre alta y edición. */
-const optionalFieldValidators = [
-  body('category').optional().isIn(Object.values(ProductCategory)).withMessage('Categoría inválida'),
-  body('cost').optional().isFloat({ min: 0 }).withMessage('Costo inválido').toFloat(),
-  body('stock').optional().isInt({ min: 0 }).withMessage('Stock inválido').toInt(),
-  body('minStock').optional().isInt({ min: 0 }).withMessage('Stock mínimo inválido').toInt(),
-  body('container')
-    .optional({ values: 'null' })
-    .isMongoId()
-    .withMessage('Envase inválido'),
-  body('visibleInStore').optional().isBoolean().withMessage('Valor inválido').toBoolean(),
-  body('active').optional().isBoolean().withMessage('Valor inválido').toBoolean(),
-];
-
-productRouter.get('/', productController.list);
-productRouter.get('/:id', idParam, validate, productController.get);
+// El resto de las operaciones: solamente administradores.
+productRouter.use(roleMiddleware("admin"));
 
 productRouter.post(
-  '/',
-  authorize(UserRole.ADMIN),
-  body('name').isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
-  body('price').isFloat({ min: 0 }).withMessage('Precio inválido').toFloat(),
-  ...optionalFieldValidators,
-  validate,
-  productController.create,
+  "/",
+  uploadImageMiddleware,
+  createProductValidator,
+  validateFields,
+  productControllers.create,
 );
+
+productRouter.get("/:id", productControllers.getById);
 
 productRouter.patch(
-  '/:id',
-  authorize(UserRole.ADMIN),
-  idParam,
-  body('name').optional().isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
-  body('price').optional().isFloat({ min: 0 }).withMessage('Precio inválido').toFloat(),
-  ...optionalFieldValidators,
-  validate,
-  productController.update,
+  "/:id",
+  uploadImageMiddleware,
+  actualizarProductoValidator,
+  validateFields,
+  productControllers.update,
 );
 
-productRouter.patch(
-  '/:id/price',
-  authorize(UserRole.ADMIN),
-  idParam,
-  body('price').isFloat({ min: 0 }).withMessage('Precio inválido').toFloat(),
-  validate,
-  productController.updatePrice,
-);
-
-productRouter.delete('/:id', authorize(UserRole.ADMIN), idParam, validate, productController.remove);
+productRouter.delete("/:id", productControllers.delete);
 
 export { productRouter };
