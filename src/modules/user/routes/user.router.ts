@@ -38,13 +38,6 @@ userRouter.get(
   },
 );
 
-// Crear administradores: solamente admin
-userRouter.post(
-  "/admins",
-  authMiddleware,
-  roleMiddleware("admin"),
-  userController.registerAdmin,
-);
 // Listar administradores: solamente admin
 userRouter.get(
   "/admins",
