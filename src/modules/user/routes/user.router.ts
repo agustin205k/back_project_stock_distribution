@@ -1,39 +1,91 @@
-import { Router } from 'express';
-import { body } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
-import { validate } from '../../../middleware/validator.middleware';
-import { UserRole } from '../../../shared/enums/role.enum';
-import { userController } from '../controllers/user.controller';
+import { Router } from "express";
+
+import { userController } from "../controllers/user.controller";
+import { authMiddleware } from "../../../middleware/auth.middleware";
+import { roleMiddleware } from "../../../middleware/role.middleware";
 
 const userRouter = Router();
 
-userRouter.use(authenticate, authorize(UserRole.ADMIN));
-
-userRouter.get('/', userController.list);
-userRouter.get('/:id', userController.get);
-
+// Registro de empleados: sólo admin
 userRouter.post(
-  '/',
-  body('name').isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
-  body('email').isEmail().withMessage('Email inválido'),
-  body('password').isLength({ min: 6 }).withMessage('La contraseña debe tener al menos 6 caracteres'),
-  body('role').isIn(Object.values(UserRole)).withMessage('Rol inválido'),
-  validate,
-  userController.create,
+  "/register",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.register,
 );
 
+// Inicio de sesión
+userRouter.post("/login", userController.login);
+
+// Perfil de cualquier usuario autenticado
+userRouter.get("/profile", authMiddleware, (req, res) => {
+  res.status(200).json({
+    message: "Acceso autorizado",
+    user: res.locals.user,
+  });
+});
+
+// Ruta exclusiva para administradores
+userRouter.get(
+  "/admin-only",
+  authMiddleware,
+  roleMiddleware("admin"),
+  (req, res) => {
+    res.status(200).json({
+      message: "Acceso autorizado para administradores",
+      user: res.locals.user,
+    });
+  },
+);
+
+// Crear administradores: solamente admin
+userRouter.post(
+  "/admins",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.registerAdmin,
+);
+// Listar administradores: solamente admin
+userRouter.get(
+  "/admins",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.listAdmins,
+);
+// Listar empleados: solamente admin
+userRouter.get(
+  "/employees",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.listEmployees,
+);
+// Modificar empleados: solamente admin
+userRouter.put(
+  "/employees/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.updateEmployee,
+);
+// Dar de baja o reactivar empleados (repartidores): admin
 userRouter.patch(
-  '/:id',
-  body('name').optional().isString().trim().notEmpty(),
-  body('email').optional().isEmail().withMessage('Email inválido'),
-  body('password').optional().isLength({ min: 6 }),
-  body('role').optional().isIn(Object.values(UserRole)),
-  body('active').optional().isBoolean(),
-  validate,
-  userController.update,
+  "/employees/:id/status",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.changeEmployeeStatus,
 );
 
-userRouter.delete('/:id', userController.remove);
-
+// Modificar administradores: solamente admin
+userRouter.put(
+  "/admins/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.updateAdmin,
+);
+// Activar o desactivar administradores: solamente admin
+userRouter.patch(
+  "/admins/:id/status",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.changeAdminStatus,
+);
 export { userRouter };
