@@ -1,47 +1,52 @@
-import type { Types } from 'mongoose';
-import { ProductCategory } from '../../../shared/enums/productCategory.enum';
-import { Product, type IPriceChange } from '../models/product.model';
 
-export interface ProductData {
-  name: string;
-  category?: ProductCategory;
-  price: number;
-  cost?: number;
-  stock?: number;
-  minStock?: number;
-  container?: Types.ObjectId | string | null;
-  visibleInStore?: boolean;
-  active?: boolean;
-}
+import {
+  type Product,
+  ProductModel,
+  type ProductDocument,
+} from "../models/product.model";
 
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const productsServices = {
+  create: async (product: Product): Promise<ProductDocument> => {
+    return await ProductModel.create(product);
+  },
 
-export const productService = {
-  create: (data: ProductData & { priceHistory?: IPriceChange[] }) => Product.create(data),
-  list: () => Product.find().populate('container').sort({ name: 1 }),
-  listPublic: () =>
-    Product.find({ active: true, visibleInStore: true })
-      .select('-priceHistory')
-      .sort({ category: 1, name: 1 }),
-  findById: (id: string) => Product.findById(id).populate('container'),
+  getById: async (id: string): Promise<ProductDocument | null> => {
+    return await ProductModel.findById(id);
+  },
 
-  /** Busca un producto con el mismo nombre (sin distinguir mayúsculas), excluyendo `excludeId`. */
-  findByName: (name: string, excludeId?: string) =>
-    Product.findOne({
-      name: { $regex: `^${escapeRegex(name.trim())}$`, $options: 'i' },
-      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
-    }),
+  findByName: async (
+    name: string,
+  ): Promise<ProductDocument | null> => {
+    return await ProductModel.findOne({
+      name: { $regex: `^${name}$`, $options: "i" },
+    });
+  },
 
-  update: (id: string, data: Partial<ProductData>, priceChange?: IPriceChange) =>
-    Product.findByIdAndUpdate(
+  update: async (
+    id: string,
+    product: Partial<Product>,
+  ): Promise<ProductDocument | null> => {
+    return await ProductModel.findByIdAndUpdate(id, product, {
+      new: true,
+      runValidators: true,
+    });
+  },
+
+  removeImage: async (id: string): Promise<ProductDocument | null> => {
+    return await ProductModel.findByIdAndUpdate(
       id,
-      priceChange ? { $set: data, $push: { priceHistory: priceChange } } : { $set: data },
-      { new: true, runValidators: true },
-    ).populate('container'),
+      { $unset: { imageUrl: "", imagePublicId: "" } },
+      { new: true },
+    );
+  },
 
-  /** Suma unidades al stock de forma atómica. Devuelve null si el producto no existe. */
-  addStock: (id: string, quantity: number) =>
-    Product.findByIdAndUpdate(id, { $inc: { stock: quantity } }, { new: true }),
+  list: async (): Promise<ProductDocument[]> => {
+    return await ProductModel.find();
+  },
 
-  remove: (id: string) => Product.findByIdAndDelete(id),
+  deleteById: async (id: string): Promise<ProductDocument | null> => {
+    return await ProductModel.findByIdAndDelete(id);
+  },
 };
+
+export { productsServices };
