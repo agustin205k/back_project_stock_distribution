@@ -1,31 +1,104 @@
-import type { UserRole } from '../../../shared/enums/role.enum';
-import { User } from '../models/user.model';
+import {
+  UserModel,
+  type User,
+  type UserDocument,
+} from "../models/user.model";
 
-export interface CreateUserData {
-  name: string;
-  email: string;
-  passwordHash: string;
-  role: UserRole;
-}
+const usersServices = {
+  create: async (user: User): Promise<UserDocument> => {
+    return await UserModel.create(user);
+  },
 
-export interface UpdateUserData {
-  name?: string;
-  email?: string;
-  role?: UserRole;
-  active?: boolean;
-}
+  findByEmail: async (email: string): Promise<UserDocument | null> => {
+    return await UserModel.findOne({
+      email: email.toLowerCase(),
+    }).select("+password");
+  },
 
-export const userService = {
-  create: (data: CreateUserData) => User.create(data),
-  findByEmail: (email: string) => User.findOne({ email: email.toLowerCase() }),
-  findByEmailWithPassword: (email: string) =>
-    User.findOne({ email: email.toLowerCase() }).select('+passwordHash'),
-  findById: (id: string) => User.findById(id),
-  list: () => User.find().sort({ createdAt: -1 }),
-  update: (id: string, data: UpdateUserData) =>
-    User.findByIdAndUpdate(id, data, { new: true, runValidators: true }),
-  updatePasswordHash: (id: string, passwordHash: string) =>
-    User.findByIdAndUpdate(id, { passwordHash }, { new: true }),
-  deactivate: (id: string) =>
-    User.findByIdAndUpdate(id, { active: false }, { new: true }),
+  findById: async (id: string): Promise<UserDocument | null> => {
+    return await UserModel.findById(id);
+  },
+
+  findAdmins: async (): Promise<UserDocument[]> => {
+    return await UserModel.find({
+      role: "admin",
+    });
+  },
+  findEmpleados: async (): Promise<UserDocument[]> => {
+    return await UserModel.find({
+      role: "employee",
+    });
+  },
+
+  updateAdmin: async (
+    id: string,
+    data: Partial<Pick<User, "name" | "email">>,
+  ): Promise<UserDocument | null> => {
+    return await UserModel.findOneAndUpdate(
+      {
+        _id: id,
+        role: "admin",
+      },
+      data,
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+  },
+  updateEmployee: async (
+    id: string,
+    data: Partial<Pick<User, "name" | "email">>,
+  ): Promise<UserDocument | null> => {
+    return await UserModel.findOneAndUpdate(
+      {
+        _id: id,
+        role: "employee",
+      },
+      data,
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+  },
+
+  changeAdminStatus: async (
+    id: string,
+    active: boolean,
+  ): Promise<UserDocument | null> => {
+    return await UserModel.findOneAndUpdate(
+      {
+        _id: id,
+        role: "admin",
+      },
+      {
+        active,
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+  },
+  changeEmployeeStatus: async (
+    id: string,
+    active: boolean,
+  ): Promise<UserDocument | null> => {
+    return await UserModel.findOneAndUpdate(
+      {
+        _id: id,
+        role: "employee",
+      },
+      {
+        active,
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+  },
 };
+
+export { usersServices };

@@ -1,72 +1,222 @@
-import bcrypt from 'bcrypt';
-import type { UserRole } from '../../../shared/enums/role.enum';
-import { ConflictError, NotFoundError } from '../../../shared/errors/app.error';
-import { userService, type UpdateUserData } from '../services/user.service';
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 
-const SALT_ROUNDS = 10;
+import {
+  type User,
+  type UserDocument,
+} from "../models/user.model";
 
-export interface CreateUserInput {
-  name: string;
-  email: string;
-  password: string;
-  role: UserRole;
-}
+import { usersServices } from "../services/user.service";
 
-export const userUseCases = {
-  async create(input: CreateUserInput) {
-    const existing = await userService.findByEmail(input.email);
-    if (existing) {
-      throw new ConflictError('Ya existe un usuario con ese email');
+const userUseCases = {
+  registerEmployee: async (
+    data: Pick<User, "name" | "email" | "password">,
+  ): Promise<UserDocument> => {
+    const existingUser = await usersServices.findByEmail(data.email);
+
+    if (existingUser) {
+      throw new Error("EMAIL-ALREADY-EXISTS");
     }
 
-    const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
-    return userService.create({
-      name: input.name,
-      email: input.email,
-      passwordHash,
-      role: input.role,
+    const passwordHash = await bcrypt.hash(data.password, 10);
+
+    return await usersServices.create({
+      ...data,
+      email: data.email.toLowerCase(),
+      password: passwordHash,
+      role: "employee",
+      active: true,
     });
   },
 
-  list: () => userService.list(),
+  registerAdmin: async (
+    data: Pick<User, "name" | "email" | "password">,
+  ): Promise<UserDocument> => {
+    const existingUser = await usersServices.findByEmail(data.email);
 
-  async getById(id: string) {
-    const user = await userService.findById(id);
-    if (!user) {
-      throw new NotFoundError('Usuario no encontrado');
+    if (existingUser) {
+      throw new Error("EMAIL-ALREADY-EXISTS");
     }
-    return user;
+
+    const passwordHash = await bcrypt.hash(data.password, 10);
+
+    return await usersServices.create({
+      ...data,
+      email: data.email.toLowerCase(),
+      password: passwordHash,
+      role: "admin",
+      active: true,
+    });
   },
 
-  async update(id: string, data: UpdateUserData & { password?: string }) {
-    const user = await userService.findById(id);
-    if (!user) {
-      throw new NotFoundError('Usuario no encontrado');
+  listAdmins: async (): Promise<UserDocument[]> => {
+    return await usersServices.findAdmins();
+  },
+  listEmployees: async (): Promise<UserDocument[]> => {
+    return await usersServices.findEmpleados();
+  },
+
+  updateEmployee: async (
+    id: string,
+    data: Partial<Pick<User, "name" | "email">>,
+  ): Promise<UserDocument | null> => {
+    const existingEmployee = await usersServices.findById(id);
+
+    if (!existingEmployee || existingEmployee.role !== "employee") {
+      throw new Error("EMPLOYEE-NOT-FOUND");
     }
 
-    if (data.email && data.email.toLowerCase() !== user.email) {
-      const existing = await userService.findByEmail(data.email);
-      if (existing) {
-        throw new ConflictError('Ya existe un usuario con ese email');
+    // Solamente permitimos modificar nombre y email.
+    const updateData: Partial<Pick<User, "name" | "email">> = {};
+
+    if (typeof data.name === "string") {
+      updateData.name = data.name;
+    }
+
+    if (typeof data.email === "string") {
+      updateData.email = data.email.toLowerCase();
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      throw new Error("NO-UPDATE-DATA");
+    }
+
+    // Comprobamos que el correo no pertenezca a otro usuario.
+    if (updateData.email) {
+      const existingEmail = await usersServices.findByEmail(
+        updateData.email,
+      );
+
+      if (existingEmail && existingEmail._id.toString() !== id) {
+        throw new Error("EMAIL-ALREADY-EXISTS");
       }
     }
 
-    const { password, ...rest } = data;
-    const updated = await userService.update(id, rest);
+    return await usersServices.updateEmployee(id, updateData);
+  },
+  changeAdminStatus: async (
+    id: string,
+    active: boolean,
+  ): Promise<UserDocument> => {
+    const existingUser = await usersServices.findById(id);
 
-    if (password) {
-      const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-      await userService.updatePasswordHash(id, passwordHash);
+    if (!existingUser || existingUser.role !== "admin") {
+      throw new Error("ADMIN-NOT-FOUND");
     }
 
-    return updated;
+    const updatedUser = await usersServices.changeAdminStatus(
+      id,
+      active,
+    );
+
+    if (!updatedUser) {
+      throw new Error("ADMIN-NOT-FOUND");
+    }
+
+    return updatedUser;
+  },
+  changeEmployeeStatus: async (
+    id: string,
+    active: boolean,
+  ): Promise<UserDocument> => {
+    const existingEmployee = await usersServices.findById(id);
+
+    if (!existingEmployee || existingEmployee.role !== "employee") {
+      throw new Error("EMPLOYEE-NOT-FOUND");
+    }
+
+    const updatedEmployee = await usersServices.changeEmployeeStatus(
+      id,
+      active,
+    );
+
+    if (!updatedEmployee) {
+      throw new Error("EMPLOYEE-NOT-FOUND");
+    }
+
+    return updatedEmployee;
   },
 
-  async deactivate(id: string) {
-    const user = await userService.deactivate(id);
-    if (!user) {
-      throw new NotFoundError('Usuario no encontrado');
+  updateAdmin: async (
+    id: string,
+    data: Partial<Pick<User, "name" | "email">>,
+  ): Promise<UserDocument | null> => {
+    const existingUser = await usersServices.findById(id);
+
+    if (!existingUser || existingUser.role !== "admin") {
+      throw new Error("ADMIN-NOT-FOUND");
     }
-    return user;
+
+    const updateData: Partial<Pick<User, "name" | "email">> = {};
+
+    if (typeof data.name === "string") {
+      updateData.name = data.name;
+    }
+
+    if (typeof data.email === "string") {
+      updateData.email = data.email.toLowerCase();
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      throw new Error("NO-UPDATE-DATA");
+    }
+
+    if (updateData.email) {
+      const existingEmail = await usersServices.findByEmail(
+        updateData.email,
+      );
+
+      if (existingEmail && existingEmail._id.toString() !== id) {
+        throw new Error("EMAIL-ALREADY-EXISTS");
+      }
+    }
+
+    return await usersServices.updateAdmin(id, updateData);
+  },
+
+  login: async (
+    email: string,
+    password: string,
+  ): Promise<{ token: string; user: object }> => {
+    const user = await usersServices.findByEmail(email);
+
+    if (!user || user.active === false) {
+      throw new Error("INVALID-CREDENTIALS");
+    }
+
+    const validPassword = await bcrypt.compare(password, user.password);
+
+    if (!validPassword) {
+      throw new Error("INVALID-CREDENTIALS");
+    }
+
+    const jwtKey = process.env.JWT_KEY;
+
+    if (!jwtKey) {
+      throw new Error("Falta configurar JWT_KEY en el archivo .env");
+    }
+
+    const token = jwt.sign(
+      {
+        id: user._id.toString(),
+        role: user.role,
+      },
+      jwtKey,
+      {
+        expiresIn: "8h",
+      },
+    );
+
+    return {
+      token,
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    };
   },
 };
+
+export { userUseCases };
