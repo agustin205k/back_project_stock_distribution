@@ -25,6 +25,8 @@ import { parseAllowedOrigins } from './shared/utils/cors.util';
 const app = express();
 
 app.disable('x-powered-by');
+// Detrás del proxy de Vercel: req.ip es la IP real del cliente (la usa el límite de intentos).
+app.set('trust proxy', 1);
 app.use(express.json());
 app.use(cors({ origin: parseAllowedOrigins(process.env.CORS_ORIGIN) }));
 
