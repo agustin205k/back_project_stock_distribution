@@ -9,6 +9,13 @@ export const authController = {
     res.json(result);
   },
 
+  forgotPassword: async (req: Request, res: Response) => {
+    await authUseCases.requestPasswordReset(String(req.body.email));
+    res.json({
+      message: 'Si el email está registrado, te mandamos un enlace para cambiar la contraseña.',
+    });
+  },
+
   me: async (req: Request, res: Response) => {
     if (!req.user) {
       throw new UnauthorizedError();

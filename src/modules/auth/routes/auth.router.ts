@@ -24,6 +24,22 @@ authRouter.post(
   authController.login,
 );
 
+// Cada pedido manda un mail: 5 por IP cada 15 minutos.
+const forgotPasswordLimit = rateLimit({
+  name: 'forgot-password',
+  limit: 5,
+  windowMs: 15 * 60_000,
+  message: 'Demasiados pedidos para cambiar la contraseña. Esperá unos minutos y volvé a probar.',
+});
+
+authRouter.post(
+  '/forgot-password',
+  forgotPasswordLimit,
+  body('email').isEmail().withMessage('Email inválido'),
+  validate,
+  authController.forgotPassword,
+);
+
 authRouter.get('/me', authenticate, authController.me);
 
 export { authRouter };
