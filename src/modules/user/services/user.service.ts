@@ -6,7 +6,7 @@ const usersServices = {
   // no pueden iniciar sesión.
   findAccountByEmail: async (email: string): Promise<UserDocument | null> => {
     return await UserModel.findOne({
-      email: email.toLowerCase(),
+      email: email.trim().toLowerCase(),
       role: "admin",
     }).select("+password");
   },
