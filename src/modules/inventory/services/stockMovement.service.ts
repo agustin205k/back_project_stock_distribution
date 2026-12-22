@@ -7,6 +7,9 @@ import {
   type StockMovementType,
 } from "../models/stockMovement.model";
 
+// El servidor de Vercel está en UTC: los días se cuentan en hora de Argentina.
+const ARGENTINA_OFFSET = "-03:00";
+
 type MovementsFilter = {
   sku?: SkuStock;
   type?: StockMovementType;
@@ -16,6 +19,18 @@ type MovementsFilter = {
 };
 
 const stockMovementServices = {
+  /** Indica si el movimiento ya fue compensado. */
+  isCompensated: async (
+    id: string,
+    session?: ClientSession,
+  ): Promise<boolean> => {
+    const found = await StockMovementModel.exists({ compensates: id }).session(
+      session ?? null,
+    );
+
+    return found !== null;
+  },
+
   create: async (
     data: StockMovement,
     session?: ClientSession,
@@ -57,11 +72,11 @@ const stockMovementServices = {
       const range: Record<string, Date> = {};
 
       if (filter.dateFrom) {
-        range.$gte = new Date(`${filter.dateFrom}T00:00:00`);
+        range.$gte = new Date(`${filter.dateFrom}T00:00:00${ARGENTINA_OFFSET}`);
       }
 
       if (filter.dateTo) {
-        range.$lte = new Date(`${filter.dateTo}T23:59:59.999`);
+        range.$lte = new Date(`${filter.dateTo}T23:59:59.999${ARGENTINA_OFFSET}`);
       }
 
       query.date = range;
@@ -98,7 +113,7 @@ const stockMovementServices = {
       },
       {
         $addFields: {
-          originalQuantity: { $first: "$original.cantidad" },
+          originalQuantity: { $first: "$original.quantity" },
         },
       },
       {
@@ -108,7 +123,7 @@ const stockMovementServices = {
             $cond: [
               { $eq: ["$type", "baja"] },
               { $abs: "$quantity" },
-              { $multiply: [-1, { $abs: { $ifNull: ["$cantidadOriginal", 0] } }] },
+              { $multiply: [-1, { $abs: { $ifNull: ["$originalQuantity", 0] } }] },
             ],
           },
         },
