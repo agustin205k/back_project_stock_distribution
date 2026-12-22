@@ -1,5 +1,6 @@
 export enum OrderStatus {
   PENDIENTE = 'PENDIENTE',
   CONFIRMADO = 'CONFIRMADO',
+  ENTREGADO = 'ENTREGADO',
   ANULADO = 'ANULADO',
 }

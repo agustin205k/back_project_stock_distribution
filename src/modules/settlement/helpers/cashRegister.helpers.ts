@@ -1,25 +1,23 @@
-import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
-
 /** Datos de la venta que usa la caja. Las ventas guardan sus importes en pesos. */
 export interface RegisterSale {
   total: number;
-  paid: number;
-  paymentMethod: PaymentMethod;
+  initialPayment: number;
+  paymentMethod?: 'efectivo' | 'transferencia' | 'fiado';
 }
 
 export const toCents = (pesos: number) => Math.round(pesos * 100);
 
 /**
- * Suma las ventas por medio de cobro. Lo pagado va a efectivo o transferencia
- * y lo que faltó pagar, a fiado.
+ * Suma las ventas por medio de cobro. Lo que faltó pagar va a fiado. El
+ * adelanto de una venta fiada no guarda su medio de pago: se toma como efectivo.
  */
 export function calculateSaleTotals(sales: RegisterSale[]) {
   let cashTotalCents = 0;
   let transferTotalCents = 0;
   let fiadoTotalCents = 0;
   for (const sale of sales) {
-    const paid = toCents(sale.paid);
-    if (sale.paymentMethod === PaymentMethod.TRANSFERENCIA) transferTotalCents += paid;
+    const paid = toCents(sale.initialPayment);
+    if (sale.paymentMethod === 'transferencia') transferTotalCents += paid;
     else cashTotalCents += paid;
     fiadoTotalCents += Math.max(0, toCents(sale.total) - paid);
   }

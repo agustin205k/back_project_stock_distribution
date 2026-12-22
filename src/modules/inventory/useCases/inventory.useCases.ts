@@ -1,215 +1,498 @@
-import type { Types } from 'mongoose';
-import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/errors/app.error';
-import { containerService } from '../../product/services/container.service';
-import { productService } from '../../product/services/product.service';
-import type { MovementType } from '../models/inventory.model';
-import { inventoryService, type MovementData } from '../services/inventory.service';
+import { Types, type ClientSession } from "mongoose";
+import {
+  SKUS,
+  ENABLED_TYPES,
+  ADMIN_ONLY_TYPES,
+  type SkuStock,
+  type StockMovementType,
+} from "../models/stockMovement.model";
+import { stockMovementServices } from "../services/stockMovement.service";
+import { stockBalanceServices } from "../services/stockBalance.service";
+import { clientsServices, type ContainerField } from "../../client/services/client.service";
+import {
+  withTransaction,
+  isDuplicateError,
+} from "../../../shared/utils/withTransaction";
+import type { StockMovementDocument } from "../models/stockMovement.model";
+import type { StockBalancesDocument } from "../models/stockBalance.model";
+import type { Role } from "../../user/models/user.model";
 
-type UserId = Types.ObjectId | string | undefined;
+type CurrentUser = { id: string; role: Role };
 
-export type TruckAction = 'cargar' | 'descargar';
-
-export interface ProductMovementInput {
-  type: MovementType;
-  article: string;
-  /** Ingreso y egreso: unidades a sumar o restar. Ajuste: stock contado. */
+type MovementData = {
+  type: StockMovementType;
+  sku: SkuStock;
   quantity: number;
+  origin?: string;
+  destination?: string;
   reason?: string;
-  createdBy?: UserId;
+  requestId?: string;
+  compensates?: string;
+  clientId?: string;
+};
+
+type RegisterResult = {
+  movement: StockMovementDocument;
+  movements?: StockMovementDocument[];
+  warehouse: Record<string, number>;
+  alreadyApplied: boolean;
+};
+
+const EMPTY_SKU_OF_LL: Partial<Record<SkuStock, SkuStock>> = {
+  "LL-12": "VA-12",
+  "LL-20": "VA-20",
+  "LL-SODA": "VA-SODA",
+};
+
+const CONTAINER_FIELD_OF_VA: Partial<Record<SkuStock, ContainerField>> = {
+  "VA-12": "containers12L",
+  "VA-20": "containers20L",
+  "VA-SODA": "sodaContainers",
+};
+
+const DISPENSER_FIELD_OF_DSP: Partial<Record<SkuStock, ContainerField>> = {
+  "DSP-NAT": "naturalDispenser",
+  "DSP-FRI": "hotColdDispenser",
+};
+
+function isAdminOnly(type: StockMovementType): boolean {
+  return ADMIN_ONLY_TYPES.includes(type);
 }
 
-async function getContainer(id: string) {
-  const container = await containerService.findById(id);
-  if (!container) {
-    throw new NotFoundError('Envase no encontrado');
+function calcularDelta(
+  type: StockMovementType,
+  quantity: number,
+): number {
+  if (
+    type === "ingreso-lleno" ||
+    type === "compra-envase" ||
+    type === "recepcion-vacio" ||
+    type === "devolucion-dispenser"
+  ) {
+    return Math.abs(quantity);
   }
-  return container;
+
+  if (type === "baja") {
+    return -Math.abs(quantity);
+  }
+
+  return quantity;
 }
 
-export const inventoryUseCases = {
-  list: () => inventoryService.list(),
-  /**
-   * Movimiento manual de un producto. Ingreso suma, egreso resta (sin dejar el stock negativo)
-   * y ajuste deja el stock en lo contado. En el historial, el ajuste guarda la diferencia.
-   */
-  async createProductMovement({ type, article, quantity, reason, createdBy }: ProductMovementInput) {
-    const product = await productService.findById(article);
-    if (!product) {
-      throw new NotFoundError('Producto no encontrado');
+function validateData(
+  data: MovementData,
+  user: CurrentUser,
+): { origin: string; destination: string } {
+  if (!ENABLED_TYPES.includes(data.type)) {
+    throw new Error("TIPO-NO-HABILITADO");
+  }
+
+  if (isAdminOnly(data.type) && user.role === "employee") {
+    throw new Error("SIN-PERMISOS");
+  }
+
+  if (!Number.isInteger(data.quantity) || data.quantity === 0) {
+    throw new Error("CANTIDAD-INVALIDA");
+  }
+
+  if (
+    (data.type === "ingreso-lleno" ||
+      data.type === "compra-envase" ||
+      data.type === "llenado" ||
+      data.type === "recepcion-vacio" ||
+      data.type === "devolucion-dispenser") &&
+    data.quantity < 0
+  ) {
+    throw new Error("CANTIDAD-INVALIDA");
+  }
+
+  if (
+    (data.type === "baja" || data.type === "ajuste" || data.type === "compensatorio") &&
+    !data.reason
+  ) {
+    throw new Error("MOTIVO-REQUERIDO");
+  }
+
+  if (data.type === "compensatorio" && !data.compensates) {
+    throw new Error("COMPENSA-REQUERIDO");
+  }
+
+  if (data.type === "ingreso-lleno" && !data.sku.startsWith("LL-")) {
+    throw new Error("SKU-NO-CORRESPONDE");
+  }
+
+  if (
+    data.type === "compra-envase" &&
+    !data.sku.startsWith("VA-") &&
+    !data.sku.startsWith("DSP-")
+  ) {
+    throw new Error("SKU-NO-CORRESPONDE");
+  }
+
+  if (data.type === "llenado" && !data.sku.startsWith("LL-")) {
+    throw new Error("SKU-NO-CORRESPONDE");
+  }
+
+  if (data.type === "recepcion-vacio" || data.type === "devolucion-dispenser") {
+    const expectedPrefix =
+      data.type === "recepcion-vacio" ? "VA-" : "DSP-";
+
+    if (!data.sku.startsWith(expectedPrefix)) {
+      throw new Error("SKU-NO-CORRESPONDE");
     }
 
-    let updated;
-    let recorded = quantity;
-    if (type === 'ingreso') {
-      updated = await productService.addStock(article, quantity);
-    } else if (type === 'egreso') {
-      updated = await productService.removeStock(article, quantity);
-      if (!updated) {
-        throw new BadRequestError(
-          `Stock insuficiente de ${product.name}: hay ${product.stock} y se quieren sacar ${quantity}`,
+    if (!data.clientId) {
+      throw new Error("CLIENTE-REQUERIDO");
+    }
+
+    if (!Types.ObjectId.isValid(data.clientId)) {
+      throw new Error("CLIENTE-REQUERIDO");
+    }
+  }
+
+  const origin =
+    data.origin ??
+    (data.type === "ingreso-lleno" || data.type === "compra-envase"
+      ? "proveedor"
+      : data.type === "recepcion-vacio" ||
+          data.type === "devolucion-dispenser"
+        ? `cliente:${data.clientId}`
+        : "deposito");
+
+  const destination =
+    data.destination ??
+    (data.type === "baja" ? "baja" : "deposito");
+
+  return { origin, destination };
+}
+
+async function resolveCompensating(
+  data: MovementData,
+  session: ClientSession,
+): Promise<{ quantity: number; origin: string; destination: string }> {
+  const original = await stockMovementServices.findById(
+    data.compensates as string,
+  );
+
+  if (!original) {
+    throw new Error("COMPENSA-NOT-FOUND");
+  }
+
+  if (original.sku !== data.sku) {
+    throw new Error("COMPENSA-SKU-DISTINTO");
+  }
+
+  if (original.type === "compensatorio") {
+    throw new Error("COMPENSA-INVALIDA");
+  }
+
+  // Dos envíos a la vez chocan al actualizar los saldos: la transacción del
+  // segundo se repite y acá ya encuentra la compensación del primero.
+  if (await stockMovementServices.isCompensated(original.id, session)) {
+    throw new Error("COMPENSA-REPETIDA");
+  }
+
+  return {
+    quantity: -original.quantity,
+    origin: "deposito",
+    destination: "ajuste",
+  };
+}
+
+async function fillFlow(
+  data: MovementData,
+  user: CurrentUser,
+  session: ClientSession,
+): Promise<RegisterResult> {
+  const originSku = EMPTY_SKU_OF_LL[data.sku];
+
+  if (!originSku) {
+    throw new Error("SKU-NO-CORRESPONDE");
+  }
+
+  const quantity = Math.abs(data.quantity);
+
+  await stockBalanceServices.getOrCreate(session);
+
+  const movOrigin = await stockMovementServices.create(
+    {
+      date: new Date(),
+      type: "llenado",
+      sku: originSku,
+      quantity: -quantity,
+      origin: "deposito",
+      destination: "transformacion",
+      reason: data.reason,
+      userId: new Types.ObjectId(user.id),
+      requestId: data.requestId,
+    },
+    session,
+  );
+
+  const movDestination = await stockMovementServices.create(
+    {
+      date: new Date(),
+      type: "llenado",
+      sku: data.sku,
+      quantity,
+      origin: "transformacion",
+      destination: "deposito",
+      reason: data.reason,
+      userId: new Types.ObjectId(user.id),
+      requestId: data.requestId,
+    },
+    session,
+  );
+
+  const originBalances = await stockBalanceServices.applyDelta(
+    originSku,
+    -quantity,
+    session,
+  );
+
+  if (!originBalances) {
+    throw new Error("STOCK-INSUFICIENTE");
+  }
+
+  const destinationBalances = await stockBalanceServices.applyDelta(
+    data.sku,
+    quantity,
+    session,
+  );
+
+  if (!destinationBalances) {
+    throw new Error("STOCK-INSUFICIENTE");
+  }
+
+  return {
+    movement: movDestination,
+    movements: [movOrigin, movDestination],
+    warehouse: destinationBalances.warehouse,
+    alreadyApplied: false,
+  };
+}
+
+async function clientReceptionFlow(
+  data: MovementData,
+  user: CurrentUser,
+  session: ClientSession,
+): Promise<RegisterResult> {
+  const clientId = data.clientId as string;
+
+  // El mapa se elige por tipo: recepcion-vacio sólo toca contadores de
+  // envases (VA-*), devolucion-dispenser sólo contadores de dispensers
+  // (DSP-*). Nunca se pisan entre sí.
+  const campo =
+    data.type === "devolucion-dispenser"
+      ? DISPENSER_FIELD_OF_DSP[data.sku]
+      : CONTAINER_FIELD_OF_VA[data.sku];
+
+  if (!campo) {
+    throw new Error("SKU-NO-CORRESPONDE");
+  }
+
+  const quantity = Math.abs(data.quantity);
+
+  const subtraction = await clientsServices.subtractContainers(
+    clientId,
+    campo,
+    quantity,
+    session,
+  );
+
+  if (subtraction.status === "NOT-FOUND") {
+    throw new Error("CLIENTE-NOT-FOUND");
+  }
+
+  if (subtraction.status === "SIN-ENVASES") {
+    throw new Error("CLIENTE-SIN-ENVASES");
+  }
+
+  await stockBalanceServices.getOrCreate(session);
+
+  const movement = await stockMovementServices.create(
+    {
+      date: new Date(),
+      type: data.type,
+      sku: data.sku,
+      quantity,
+      origin: `cliente:${clientId}`,
+      destination: "deposito",
+      reason: data.reason,
+      userId: new Types.ObjectId(user.id),
+      requestId: data.requestId,
+    },
+    session,
+  );
+
+  const balances = await stockBalanceServices.applyDelta(
+    data.sku,
+    quantity,
+    session,
+  );
+
+  if (!balances) {
+    throw new Error("STOCK-INSUFICIENTE");
+  }
+
+  return {
+    movement,
+    warehouse: balances.warehouse,
+    alreadyApplied: false,
+  };
+}
+
+const inventoryUseCases = {
+  registerMovement: async (
+    data: MovementData,
+    user: CurrentUser,
+  ): Promise<RegisterResult> => {
+    const { origin, destination } = validateData(data, user);
+
+    if (data.requestId) {
+      const existing = await stockMovementServices.findByRequestAndSku(
+        data.requestId,
+        data.sku,
+      );
+
+      if (existing) {
+        const balances = await stockBalanceServices.getOrCreate();
+
+        return {
+          movement: existing,
+          warehouse: balances.warehouse,
+          alreadyApplied: true,
+        };
+      }
+    }
+
+    // Fuera de la transacción: en una base nueva todavía no existen los saldos.
+    await stockBalanceServices.getOrCreate();
+
+    try {
+      if (data.type === "llenado") {
+        return await withTransaction((session) =>
+          fillFlow(data, user, session),
         );
       }
-    } else {
-      recorded = quantity - product.stock;
-      if (recorded === 0) {
-        throw new BadRequestError(`El stock de ${product.name} ya es ${quantity}`);
+
+      if (
+        data.type === "recepcion-vacio" ||
+        data.type === "devolucion-dispenser"
+      ) {
+        return await withTransaction((session) =>
+          clientReceptionFlow(data, user, session),
+        );
       }
-      updated = await productService.setStock(article, product.stock, quantity);
-      if (!updated) {
-        throw new ConflictError(`El stock de ${product.name} cambió mientras se ajustaba, reintentá`);
-      }
-    }
-    if (!updated) {
-      throw new NotFoundError('Producto no encontrado');
-    }
 
-    return inventoryService.create({
-      type,
-      articleType: 'product',
-      article,
-      quantity: recorded,
-      reason:
-        reason?.trim() ||
-        (type === 'ajuste' ? `Conteo: ${quantity} (antes ${product.stock})` : undefined),
-      createdBy,
-    });
-  },
+      return await withTransaction(async (session) => {
+        let signedQuantity = calcularDelta(data.type, data.quantity);
+        let finalOrigin = origin;
+        let finalDestination = destination;
 
-  // ---------- Envases ----------
+        if (data.type === "compensatorio") {
+          const compensation = await resolveCompensating(data, session);
+          signedQuantity = compensation.quantity;
+          finalOrigin = compensation.origin;
+          finalDestination = compensation.destination;
+        }
 
-  /** Registro de envases vacíos que ingresan a planta (compra, devolución de clientes, etc.). */
-  async registerEmpty(id: string, quantity: number, reason: string | undefined, createdBy: UserId) {
-    await getContainer(id);
-    const container = await containerService.moveStock(id, { emptyStock: quantity });
-    if (!container) {
-      throw new NotFoundError('Envase no encontrado');
-    }
-    await inventoryService.create({
-      type: 'ingreso',
-      articleType: 'container',
-      article: container._id,
-      stock: 'vacio',
-      quantity,
-      reason: reason || 'Ingreso de envases vacíos',
-      createdBy,
-    });
-    return container;
-  },
+        const movement = await stockMovementServices.create(
+          {
+            date: new Date(),
+            type: data.type,
+            sku: data.sku,
+            quantity: signedQuantity,
+            origin: finalOrigin,
+            destination: finalDestination,
+            reason: data.reason,
+            userId: new Types.ObjectId(user.id),
+            requestId: data.requestId,
+            compensates: data.compensates
+              ? new Types.ObjectId(data.compensates)
+              : undefined,
+          },
+          session,
+        );
 
-  /**
-   * Llenado de envases: pasa unidades de vacíos a llenos.
-   * La producción no consume insumos: solo depende de los vacíos disponibles.
-   */
-  async fill(id: string, quantity: number, createdBy: UserId) {
-    const container = await getContainer(id);
-    if (!container.active) {
-      throw new BadRequestError('El envase está inactivo');
-    }
-    if (container.emptyStock < quantity) {
-      throw new BadRequestError(
-        `Envases vacíos insuficientes: hay ${container.emptyStock} y se quieren llenar ${quantity}`,
-      );
-    }
+        const balances = await stockBalanceServices.applyDelta(
+          data.sku,
+          signedQuantity,
+          session,
+        );
 
-    const updatedContainer = await containerService.moveStock(id, {
-      emptyStock: -quantity,
-      fullStock: quantity,
-    });
-    if (!updatedContainer) {
-      throw new BadRequestError('Envases vacíos insuficientes para el llenado');
-    }
+        if (!balances) {
+          throw new Error("STOCK-INSUFICIENTE");
+        }
 
-    const reason = `Llenado de ${quantity} x ${updatedContainer.name}`;
-    const movements: MovementData[] = [
-      {
-        type: 'egreso',
-        articleType: 'container',
-        article: updatedContainer._id,
-        stock: 'vacio',
-        quantity,
-        reason,
-        createdBy,
-      },
-      {
-        type: 'ingreso',
-        articleType: 'container',
-        article: updatedContainer._id,
-        stock: 'lleno',
-        quantity,
-        reason,
-        createdBy,
-      },
-    ];
-    await inventoryService.createMany(movements);
-
-    return updatedContainer;
-  },
-
-  /**
-   * Carga: llenos de planta → camión.
-   * Descarga: lo que vuelve en el camión. Los llenos vuelven a planta y los vacíos (los envases
-   * que devolvieron los clientes a cambio de uno lleno) suman a vacíos. Cada vacío corresponde a
-   * un lleno que se entregó, así que el camión descuenta llenos + vacíos.
-   */
-  async moveTruck(
-    id: string,
-    action: TruckAction,
-    quantity: number,
-    createdBy: UserId,
-    empty = 0,
-  ) {
-    const container = await getContainer(id);
-    const loading = action === 'cargar';
-    if (loading && empty > 0) {
-      throw new BadRequestError('Al cargar el camión solo se cargan envases llenos');
-    }
-    const fromTruck = quantity + empty;
-    if (fromTruck < 1) {
-      throw new BadRequestError('Indicá al menos un envase');
-    }
-    const available = loading ? container.fullStock : container.truckStock;
-
-    if (available < fromTruck) {
-      throw new BadRequestError(
-        loading
-          ? `No hay suficientes envases llenos en planta: hay ${available}`
-          : `No hay suficientes envases en el camión: hay ${available} y vuelven ${fromTruck}`,
-      );
-    }
-
-    const updated = await containerService.moveStock(
-      id,
-      loading
-        ? { fullStock: -quantity, truckStock: quantity }
-        : { truckStock: -fromTruck, fullStock: quantity, emptyStock: empty },
-    );
-    if (!updated) {
-      throw new BadRequestError('Stock insuficiente para el movimiento');
-    }
-
-    const reason = loading ? 'Carga al camión' : 'Descarga del camión';
-    const base = { articleType: 'container' as const, article: updated._id, reason, createdBy };
-    const movements: MovementData[] = loading
-      ? [
-          { ...base, type: 'egreso', stock: 'lleno', quantity },
-          { ...base, type: 'ingreso', stock: 'camion', quantity, location: 'Camión' },
-        ]
-      : [{ ...base, type: 'egreso', stock: 'camion', quantity: fromTruck }];
-    if (!loading && quantity > 0) {
-      movements.push({ ...base, type: 'ingreso', stock: 'lleno', quantity, location: 'Planta' });
-    }
-    if (!loading && empty > 0) {
-      movements.push({
-        ...base,
-        type: 'ingreso',
-        stock: 'vacio',
-        quantity: empty,
-        location: 'Planta',
-        reason: 'Vacíos devueltos en el camión',
+        return {
+          movement,
+          warehouse: balances.warehouse,
+          alreadyApplied: false,
+        };
       });
-    }
-    await inventoryService.createMany(movements);
+    } catch (error) {
+      if (isDuplicateError(error) && data.requestId) {
+        const existing = await stockMovementServices.findByRequestAndSku(
+          data.requestId,
+          data.sku,
+        );
 
-    return updated;
+        if (existing) {
+          const balances = await stockBalanceServices.getOrCreate();
+
+          return {
+            movement: existing,
+            warehouse: balances.warehouse,
+            alreadyApplied: true,
+          };
+        }
+      }
+
+      throw error;
+    }
+  },
+
+  getStock: async (): Promise<{
+    warehouse: Record<string, number>;
+    thresholds: Record<string, number>;
+    alerts: { sku: string; balance: number; threshold: number }[];
+    writeOffs: Record<string, number>;
+  }> => {
+    const balances = await stockBalanceServices.getOrCreate();
+    const writeOffs = await stockMovementServices.writeOffTotals();
+
+    const alerts: { sku: string; balance: number; threshold: number }[] = [];
+
+    for (const sku of SKUS) {
+      const threshold = balances.thresholds[sku];
+      const balance = balances.warehouse[sku] ?? 0;
+
+      if (typeof threshold === "number" && balance < threshold) {
+        alerts.push({ sku, balance, threshold });
+      }
+    }
+
+    return {
+      warehouse: balances.warehouse,
+      thresholds: balances.thresholds,
+      alerts,
+      writeOffs,
+    };
+  },
+
+  listMovements: async (filter: {
+    sku?: SkuStock;
+    type?: StockMovementType;
+    dateFrom?: string;
+    dateTo?: string;
+    limit?: number;
+  }): Promise<{ movements: StockMovementDocument[]; quantity: number }> => {
+    const movements = await stockMovementServices.list(filter);
+
+    return { movements, quantity: movements.length };
   },
 };
+
+export { inventoryUseCases };
+export type { MovementData, RegisterResult, CurrentUser };

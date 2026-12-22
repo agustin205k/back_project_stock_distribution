@@ -12,7 +12,7 @@ export const monthlyResultUseCases = {
   async get(month = currentMonth()) {
     const { from, to } = monthRange(month);
     const [sold, purchasesCents, expensesCents] = await Promise.all([
-      saleService.totalBetween(from, to),
+      saleService.totalOfMonth(month),
       purchaseService.totalCentsBetween(from, to),
       expenseService.totalCentsBetween(from, to),
     ]);

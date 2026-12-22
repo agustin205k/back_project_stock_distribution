@@ -19,7 +19,7 @@ export const supplierMovementService = {
   listBySupplier: (supplier: string) =>
     SupplierMovementModel.find({ supplier }).sort({ date: -1 }).limit(200),
 
-  /** Centavos pagados en efectivo desde `from` (incluido) hasta `to` (excluido). */
+  /** Pagos en efectivo del período. */
   async cashPaymentsCentsBetween(from: Date, to: Date) {
     const [result] = await SupplierMovementModel.aggregate<{ total: number }>([
       {

@@ -1,90 +1,60 @@
-import { Router } from 'express';
-import { body, param, query } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
-import { validate } from '../../../middleware/validator.middleware';
-import { DeliveryStatus } from '../../../shared/enums/deliveryStatus.enum';
-import { StopStatus } from '../../../shared/enums/stopStatus.enum';
-import { UserRole } from '../../../shared/enums/role.enum';
-import { deliveryController } from '../controllers/delivery.controller';
+import { Router } from "express";
+import { deliveryControllers } from "../controllers/delivery.controller";
+import {
+  createDeliveryValidator,
+  saveDeliveryValidator,
+  finishDeliveryValidator,
+  listClosingsValidator,
+} from "../validators/delivery.validator";
+import { validateFields } from "../../../middleware/validateFields.middleware";
+import { authMiddleware } from "../../../middleware/auth.middleware";
+import { roleMiddleware } from "../../../middleware/role.middleware";
 
 const deliveryRouter = Router();
 
-deliveryRouter.use(authenticate);
+// Todas las rutas requieren iniciar sesión.
+deliveryRouter.use(authMiddleware);
 
-deliveryRouter.get('/', deliveryController.list);
-deliveryRouter.get('/:id', deliveryController.get);
+// Política vigente (2026-11-15): el empleado opera Reparto completo.
+const operativeRoles = roleMiddleware("admin", "employee");
 
-deliveryRouter.post(
-  '/',
-  authorize(UserRole.ADMIN),
-  body('driver').optional().isMongoId().withMessage('Chofer inválido'),
-  body('date').optional().isISO8601().withMessage('Fecha inválida'),
-  validate,
-  deliveryController.create,
-);
+// Reparto activo (se declara antes que las rutas con :id).
+deliveryRouter.get("/active", operativeRoles, deliveryControllers.getActive);
 
-deliveryRouter.patch(
-  '/:id/status',
-  authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
-  body('status').isIn(Object.values(DeliveryStatus)).withMessage('Estado inválido'),
-  validate,
-  deliveryController.updateStatus,
-);
-
-deliveryRouter.get('/:id/stops', deliveryController.listStops);
-
-// Con `order` en el cuerpo, la parada sale del pedido: se valida y se toma su cliente.
-deliveryRouter.post(
-  '/:id/stops',
-  (req, _res, next) => next(req.body?.order ? undefined : 'route'),
-  authorize(UserRole.ADMIN),
-  param('id').isMongoId().withMessage('Reparto inválido'),
-  body('order').isMongoId().withMessage('Pedido inválido'),
-  validate,
-  deliveryController.addOrder,
-);
-
-deliveryRouter.post(
-  '/:id/stops',
-  authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
-  body('client').isMongoId().withMessage('Cliente inválido'),
-  validate,
-  deliveryController.createStop,
-);
-
-deliveryRouter.patch(
-  '/stops/:id/status',
-  authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
-  body('status').isIn(Object.values(StopStatus)).withMessage('Estado inválido'),
-  validate,
-  deliveryController.updateStopStatus,
-);
-
+// Cierres históricos.
 deliveryRouter.get(
-  '/:id/positions',
-  query('limit').optional().isInt({ min: 1, max: 2000 }).withMessage('Límite inválido'),
-  validate,
-  deliveryController.listPositions,
+  "/",
+  operativeRoles,
+  listClosingsValidator,
+  validateFields,
+  deliveryControllers.listClosings,
 );
 
-deliveryRouter.get('/:id/previous-visits', deliveryController.listPreviousVisits);
-deliveryRouter.get('/:id/client-orders', deliveryController.listClientOrders);
-
-deliveryRouter.get(
-  '/:id/positions/latest',
-  authorize(UserRole.ADMIN),
-  deliveryController.getLatestPosition,
-);
-
+// Crear el reparto activo (idempotente por claveUnica).
 deliveryRouter.post(
-  '/:id/positions',
-  authorize(UserRole.ADMIN, UserRole.REPARTIDOR),
-  body('lat').isFloat({ min: -90, max: 90 }).withMessage('Latitud inválida'),
-  body('lng').isFloat({ min: -180, max: 180 }).withMessage('Longitud inválida'),
-  body('speed').optional({ nullable: true }).isFloat({ min: 0 }).withMessage('Velocidad inválida'),
-  validate,
-  deliveryController.addPosition,
+  "/",
+  operativeRoles,
+  createDeliveryValidator,
+  validateFields,
+  deliveryControllers.create,
+);
+
+// Guardar el estado del reparto activo (control de revisión).
+deliveryRouter.patch(
+  "/:id",
+  operativeRoles,
+  saveDeliveryValidator,
+  validateFields,
+  deliveryControllers.save,
+);
+
+// Finalizar el reparto y guardar el cierre (idempotente).
+deliveryRouter.post(
+  "/:id/finish",
+  operativeRoles,
+  finishDeliveryValidator,
+  validateFields,
+  deliveryControllers.finish,
 );
 
 export { deliveryRouter };

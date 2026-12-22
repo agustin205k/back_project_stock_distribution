@@ -1,115 +1,225 @@
-import { ConflictError, NotFoundError } from '../../../shared/errors/app.error';
-import {
-  deleteImage,
-  saveWithImage,
-  type ImageFile,
-} from '../../../shared/services/image.service';
-import { pickProductFields, priceChanged } from '../helpers/product.helpers';
-import { productService, type ProductData } from '../services/product.service';
 
-/** Carpeta de Cloudinary de las imágenes de productos. */
-const IMAGE_SECTION = 'products';
+import { type Product, type ProductDocument } from "../models/product.model";
+import { productsServices } from "../services/product.service";
+import { cloudinaryServices } from "../../../shared/services/cloudinary.service";
 
-export interface ProductImageChange {
-  /** Imagen nueva: reemplaza la actual. */
-  file?: ImageFile;
-  /** Quita la imagen actual (se ignora si viene `file`). */
-  removeImage?: boolean;
-}
+// Mínimo que necesitamos del archivo subido (evita acoplar los useCases a Express).
+type ImageToUpload = { buffer: Buffer };
 
-async function ensureUniqueName(name: string | undefined, excludeId?: string) {
-  if (!name) return;
-  const existing = await productService.findByName(name, excludeId);
-  if (existing) {
-    throw new ConflictError(`Ya existe un producto llamado "${existing.name}"`);
-  }
-}
+const productUseCases = {
+  create: async (
+    product: Product,
+    image?: ImageToUpload,
+  ): Promise<ProductDocument> => {
+    // Un asset vacío no es un asset: se descarta para que no truene el
+    // enum del modelo (el front lo manda sólo cuando hay valor).
+    if ((product.asset as string | undefined) === "") {
+      delete product.asset;
+    }
 
-export const productUseCases = {
-  /**
-   * Crea el producto. La imagen se sube recién cuando los datos ya pasaron las
-   * comprobaciones, y si el guardado falla se borra de Cloudinary.
-   */
-  async create(body: Record<string, unknown>, changedBy?: string, file?: ImageFile) {
-    const data = pickProductFields(body) as ProductData;
-    await ensureUniqueName(data.name);
-
-    return saveWithImage(file, IMAGE_SECTION, (image) =>
-      productService.create({
-        ...data,
-        image: image ?? null,
-        priceHistory: [
-          { price: data.price, previousPrice: null, changedAt: new Date(), changedBy },
-        ],
-      }),
+    const foundProduct = await productsServices.findByName(
+      product.name,
     );
-  },
 
-  list: () => productService.list(),
-  listPublic: () => productService.listPublic(),
-
-  async getById(id: string) {
-    const product = await productService.findById(id);
-    if (!product) {
-      throw new NotFoundError('Producto no encontrado');
+    if (foundProduct) {
+      throw new Error("PRODUCTO-ALREADY-EXISTS");
     }
-    return product;
+
+    if (!image) {
+      return await productsServices.create(product);
+    }
+
+    // Primero la imagen: si falla, no se crea nada.
+    const upload = await cloudinaryServices.uploadImage(image.buffer);
+
+    try {
+      return await productsServices.create({
+        ...product,
+        imageUrl: upload.secureUrl,
+        imagePublicId: upload.publicId,
+      });
+    } catch (error) {
+      // Si falla el alta en MongoDB, no dejamos la imagen huérfana.
+      await cloudinaryServices
+        .removeImage(upload.publicId)
+        .catch(() => undefined);
+      throw error;
+    }
   },
 
-  /**
-   * Edita el producto. Si cambia el precio, lo registra en el historial.
-   * Si se reemplaza o se quita la imagen, la anterior se borra de Cloudinary
-   * después de guardar; si el guardado falla, se borra la nueva.
-   */
-  async update(
+  update: async (
     id: string,
-    body: Record<string, unknown>,
-    changedBy?: string,
-    imageChange: ProductImageChange = {},
-  ) {
-    const current = await this.getById(id);
-    const data: Partial<ProductData> = pickProductFields(body);
-    await ensureUniqueName(data.name, id);
+    product: Partial<Product>,
+    image?: ImageToUpload,
+    removeImage = false,
+  ): Promise<ProductDocument> => {
+    const foundProduct = await productsServices.getById(id);
 
-    const priceChange = priceChanged(current.price, data.price)
-      ? {
-          price: data.price as number,
-          previousPrice: current.price,
-          changedAt: new Date(),
-          changedBy,
-        }
-      : undefined;
+    if (!foundProduct) {
+      throw new Error("PRODUCTO-NOT-FOUND");
+    }
 
-    const changesImage = Boolean(imageChange.file) || imageChange.removeImage === true;
+    if (product.name) {
+      const productWithSameName =
+        await productsServices.findByName(product.name);
 
-    const product = await saveWithImage(imageChange.file, IMAGE_SECTION, async (image) => {
-      const changes = changesImage ? { ...data, image: image ?? null } : data;
-      const updated = await productService.update(id, changes, priceChange);
-      if (!updated) {
-        throw new NotFoundError('Producto no encontrado');
+      if (
+        productWithSameName &&
+        productWithSameName._id.toString() !== id
+      ) {
+        throw new Error("PRODUCTO-ALREADY-EXISTS");
       }
-      return updated;
-    });
-
-    const previousId = current.image?.publicId;
-    if (changesImage && previousId && previousId !== product.image?.publicId) {
-      await deleteImage(previousId);
     }
-    return product;
+
+    const previousPublicId = foundProduct.imagePublicId;
+
+    // Con imagen nueva: primero subir (si falla, se conserva la anterior),
+    // luego guardar y recién entonces eliminar la anterior.
+    if (image) {
+      const upload = await cloudinaryServices.uploadImage(image.buffer);
+
+      let updatedProduct: ProductDocument | null;
+
+      try {
+        updatedProduct = await productsServices.update(id, {
+          ...product,
+          imageUrl: upload.secureUrl,
+          imagePublicId: upload.publicId,
+        });
+      } catch (error) {
+        await cloudinaryServices
+          .removeImage(upload.publicId)
+          .catch(() => undefined);
+        throw error;
+      }
+
+      if (!updatedProduct) {
+        await cloudinaryServices
+          .removeImage(upload.publicId)
+          .catch(() => undefined);
+        throw new Error("PRODUCTO-NOT-FOUND");
+      }
+
+      if (previousPublicId && previousPublicId !== upload.publicId) {
+        await cloudinaryServices
+          .removeImage(previousPublicId)
+          .catch((error) => {
+            // La imagen nueva ya quedó guardada: un fallo al borrar la
+            // anterior sólo deja una huérfana en Cloudinary (no rompe datos).
+            console.warn(
+              "No se pudo eliminar la imagen anterior de Cloudinary:",
+              previousPublicId,
+              error instanceof Error ? error.message : "",
+            );
+          });
+      }
+
+      return updatedProduct;
+    }
+
+    // Quitar sólo la fotografía (flag en el body del PATCH).
+    if (removeImage && previousPublicId) {
+      if (Object.keys(product).length) {
+        await productsServices.update(id, product);
+      }
+
+      const withoutImage = await productsServices.removeImage(id);
+
+      if (!withoutImage) {
+        throw new Error("PRODUCTO-NOT-FOUND");
+      }
+
+      await cloudinaryServices.removeImage(previousPublicId).catch((error) => {
+        console.warn(
+          "No se pudo eliminar la imagen de Cloudinary:",
+          previousPublicId,
+          error instanceof Error ? error.message : "",
+        );
+      });
+
+      return withoutImage;
+    }
+
+    const updatedProduct = await productsServices.update(id, product);
+
+    if (!updatedProduct) {
+      throw new Error("PRODUCTO-NOT-FOUND");
+    }
+
+    return updatedProduct;
   },
 
-  /** Cambio rápido de precio. */
-  updatePrice(id: string, price: number, changedBy?: string) {
-    return this.update(id, { price }, changedBy);
+  removeImage: async (id: string): Promise<ProductDocument> => {
+    const foundProduct = await productsServices.getById(id);
+
+    if (!foundProduct) {
+      throw new Error("PRODUCTO-NOT-FOUND");
+    }
+
+    const publicId = foundProduct.imagePublicId;
+
+    const withoutImage = await productsServices.removeImage(id);
+
+    if (!withoutImage) {
+      throw new Error("PRODUCTO-NOT-FOUND");
+    }
+
+    if (publicId) {
+      await cloudinaryServices.removeImage(publicId).catch((error) => {
+        console.warn(
+          "No se pudo eliminar la imagen de Cloudinary:",
+          publicId,
+          error instanceof Error ? error.message : "",
+        );
+      });
+    }
+
+    return withoutImage;
   },
 
-  /** Elimina el producto y después su imagen de Cloudinary. */
-  async remove(id: string) {
-    const product = await productService.remove(id);
-    if (!product) {
-      throw new NotFoundError('Producto no encontrado');
+  list: async () => {
+    return await productsServices.list();
+  },
+
+  getById: async (id: string) => {
+    const foundProduct = await productsServices.getById(id);
+
+    if (!foundProduct) {
+      throw new Error("PRODUCTO-NOT-FOUND");
     }
-    await deleteImage(product.image?.publicId);
-    return product;
+
+    return foundProduct;
+  },
+
+  delete: async (id: string): Promise<ProductDocument> => {
+    const foundProduct = await productsServices.getById(id);
+
+    if (!foundProduct) {
+      throw new Error("PRODUCTO-NOT-FOUND");
+    }
+
+    const publicId = foundProduct.imagePublicId;
+
+    // Primero el documento: si Cloudinary falla, sólo queda una imagen
+    // huérfana en la nube; el producto y sus datos quedan consistentes.
+    const deletedProduct = await productsServices.deleteById(id);
+
+    if (!deletedProduct) {
+      throw new Error("PRODUCTO-NOT-FOUND");
+    }
+
+    if (publicId) {
+      await cloudinaryServices.removeImage(publicId).catch((error) => {
+        console.warn(
+          "No se pudo eliminar la imagen de Cloudinary:",
+          publicId,
+          error instanceof Error ? error.message : "",
+        );
+      });
+    }
+
+    return deletedProduct;
   },
 };
+
+export { productUseCases };

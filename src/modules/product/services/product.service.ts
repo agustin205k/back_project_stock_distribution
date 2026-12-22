@@ -1,72 +1,74 @@
-import type { Types } from 'mongoose';
-import { ProductCategory } from '../../../shared/enums/productCategory.enum';
-import { Product, type IPriceChange, type IProductImage } from '../models/product.model';
 
-export interface ProductData {
-  name: string;
-  category?: ProductCategory;
-  price: number;
-  cost?: number;
-  stock?: number;
-  minStock?: number;
-  container?: Types.ObjectId | string | null;
-  visibleInStore?: boolean;
-  active?: boolean;
-  image?: IProductImage | null;
-}
+import {
+  type Product,
+  ProductModel,
+  type ProductDocument,
+} from "../models/product.model";
+import { escapeRegExp } from "../../../shared/utils/text.util";
 
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const productsServices = {
+  create: async (product: Product): Promise<ProductDocument> => {
+    return await ProductModel.create(product);
+  },
 
-export const productService = {
-  create: (data: ProductData & { priceHistory?: IPriceChange[] }) => Product.create(data),
-  list: () => Product.find().populate('container').sort({ name: 1 }),
-  listPublic: () =>
-    Product.find({ active: true, visibleInStore: true })
-      .select('-priceHistory')
-      .sort({ category: 1, name: 1 }),
-  /** Productos activos por debajo de su stock mínimo. Con mínimo en 0 no se avisa. */
-  listLowStock: () =>
-    Product.find({ active: true, minStock: { $gt: 0 }, $expr: { $lt: ['$stock', '$minStock'] } })
-      .select('name stock minStock')
-      .sort({ name: 1 }),
-  findById: (id: string) => Product.findById(id).populate('container'),
+  getById: async (id: string): Promise<ProductDocument | null> => {
+    return await ProductModel.findById(id);
+  },
 
-  /** Busca un producto con el mismo nombre (sin distinguir mayúsculas), excluyendo `excludeId`. */
-  findByName: (name: string, excludeId?: string) =>
-    Product.findOne({
-      name: { $regex: `^${escapeRegex(name.trim())}$`, $options: 'i' },
-      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
-    }),
+  findByName: async (
+    name: string,
+  ): Promise<ProductDocument | null> => {
+    return await ProductModel.findOne({
+      name: { $regex: `^${escapeRegExp(String(name).trim())}$`, $options: "i" },
+    });
+  },
 
-  update: (id: string, data: Partial<ProductData>, priceChange?: IPriceChange) =>
-    Product.findByIdAndUpdate(
+  update: async (
+    id: string,
+    product: Partial<Product>,
+  ): Promise<ProductDocument | null> => {
+    const { asset, ...fields } = product;
+    // El body llega como texto: un asset vacío significa "sin asset".
+    const assetRaw = asset as string | undefined;
+    const update: Record<string, unknown> = {};
+
+    if (assetRaw === "") {
+      if (Object.keys(fields).length > 0) {
+        update.$set = fields;
+      }
+      // Sin asset fijo: se borra y el front vuelve a deducirlo del nombre.
+      update.$unset = { asset: "" };
+    } else if (assetRaw !== undefined) {
+      update.$set = { ...fields, asset: assetRaw };
+    } else if (Object.keys(fields).length > 0) {
+      update.$set = fields;
+    }
+
+    if (Object.keys(update).length === 0) {
+      return await productsServices.getById(id);
+    }
+
+    return await ProductModel.findByIdAndUpdate(id, update, {
+      returnDocument: "after",
+      runValidators: true,
+    });
+  },
+
+  removeImage: async (id: string): Promise<ProductDocument | null> => {
+    return await ProductModel.findByIdAndUpdate(
       id,
-      priceChange ? { $set: data, $push: { priceHistory: priceChange } } : { $set: data },
-      { returnDocument: 'after', runValidators: true },
-    ).populate('container'),
+      { $unset: { imageUrl: "", imagePublicId: "" } },
+      { returnDocument: "after" },
+    );
+  },
 
-  /** Suma unidades al stock de forma atómica. Devuelve null si el producto no existe. */
-  addStock: (id: string, quantity: number) =>
-    Product.findByIdAndUpdate(id, { $inc: { stock: quantity } }, { returnDocument: 'after' }),
+  list: async (): Promise<ProductDocument[]> => {
+    return await ProductModel.find();
+  },
 
-  /** Descuenta unidades de forma atómica. Devuelve null si el producto no existe o no alcanza. */
-  removeStock: (id: string, quantity: number) =>
-    Product.findOneAndUpdate(
-      { _id: id, stock: { $gte: quantity } },
-      { $inc: { stock: -quantity } },
-      { returnDocument: 'after' },
-    ),
-
-  /**
-   * Deja el stock en `value` solo si sigue valiendo `expected`; si otro movimiento lo cambió
-   * en el medio devuelve null y no pisa nada.
-   */
-  setStock: (id: string, expected: number, value: number) =>
-    Product.findOneAndUpdate(
-      { _id: id, stock: expected },
-      { $set: { stock: value } },
-      { returnDocument: 'after' },
-    ),
-
-  remove: (id: string) => Product.findByIdAndDelete(id),
+  deleteById: async (id: string): Promise<ProductDocument | null> => {
+    return await ProductModel.findByIdAndDelete(id);
+  },
 };
+
+export { productsServices };

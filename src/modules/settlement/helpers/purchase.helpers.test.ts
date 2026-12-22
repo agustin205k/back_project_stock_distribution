@@ -26,7 +26,7 @@ describe('hasRepeatedArticles', () => {
     assert.equal(
       hasRepeatedArticles([
         { articleType: 'product', article: 'a1' },
-        { articleType: 'container', article: 'a2' },
+        { articleType: 'supply', article: 'a2' },
       ]),
       false,
     );

@@ -1,76 +1,30 @@
-import { Router } from 'express';
-import { body, param } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
-import { validate } from '../../../middleware/validator.middleware';
-import { UserRole } from '../../../shared/enums/role.enum';
-import { inventoryController } from '../controllers/inventory.controller';
+import { Router } from "express";
+import { inventoryControllers } from "../controllers/inventory.controller";
+import {
+  createMovementValidator,
+  listMovementsValidator,
+} from "../validators/inventory.validator";
+import { validateFields } from "../../../middleware/validateFields.middleware";
+import { authMiddleware } from "../../../middleware/auth.middleware";
 
 const inventoryRouter = Router();
 
-inventoryRouter.use(authenticate);
+inventoryRouter.use(authMiddleware);
 
-const idParam = param('id').isMongoId().withMessage('Id inválido');
-const unitsQuantity = body('quantity')
-  .isInt({ min: 1 })
-  .withMessage('La cantidad debe ser un entero mayor a 0');
-const optionalReason = body('reason').optional().isString().trim();
+inventoryRouter.get("/", inventoryControllers.getStock);
 
-inventoryRouter.get('/', inventoryController.list);
-
-inventoryRouter.post(
-  '/movements',
-  authorize(UserRole.ADMIN),
-  body('type').isIn(['ingreso', 'egreso', 'ajuste']).withMessage('Tipo inválido'),
-  // Los envases tienen sus propias rutas (vacíos, llenado, camión); acá solo productos.
-  body('articleType').equals('product').withMessage('Solo se mueven productos'),
-  body('article').isMongoId().withMessage('Artículo inválido'),
-  // Ingreso y egreso mueven al menos una unidad; el ajuste es el stock contado y puede ser 0.
-  body('quantity')
-    .isInt({ min: 0 })
-    .withMessage('La cantidad debe ser un entero de 0 o más')
-    .bail()
-    .custom((value, { req }) => req.body.type === 'ajuste' || Number(value) >= 1)
-    .withMessage('La cantidad debe ser mayor a 0'),
-  optionalReason,
-  validate,
-  inventoryController.create,
-);
-
-// ---------- Envases: vacíos, llenado y camión ----------
-
-inventoryRouter.post(
-  '/containers/:id/empty',
-  authorize(UserRole.ADMIN),
-  idParam,
-  unitsQuantity,
-  optionalReason,
-  validate,
-  inventoryController.registerEmpty,
+inventoryRouter.get(
+  "/movements",
+  listMovementsValidator,
+  validateFields,
+  inventoryControllers.listMovements,
 );
 
 inventoryRouter.post(
-  '/fillings',
-  authorize(UserRole.ADMIN),
-  body('container').isMongoId().withMessage('Envase inválido'),
-  unitsQuantity,
-  validate,
-  inventoryController.fill,
-);
-
-inventoryRouter.post(
-  '/containers/:id/truck',
-  authorize(UserRole.ADMIN),
-  idParam,
-  body('action').isIn(['cargar', 'descargar']).withMessage('Acción inválida'),
-  // Al descargar puede volver solo con vacíos, así que los llenos pueden ser 0.
-  body('quantity').isInt({ min: 0 }).withMessage('La cantidad debe ser un entero de 0 o más'),
-  body('empty')
-    .optional()
-    .isInt({ min: 0 })
-    .withMessage('Los vacíos deben ser un entero de 0 o más'),
-  validate,
-  inventoryController.moveTruck,
+  "/movements",
+  createMovementValidator,
+  validateFields,
+  inventoryControllers.registerMovement,
 );
 
 export { inventoryRouter };

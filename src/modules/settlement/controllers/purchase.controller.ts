@@ -13,6 +13,6 @@ export const purchaseController = {
 
   create: async (req: Request, res: Response) => {
     const { supplier, items, notes } = req.body;
-    res.status(201).json(await purchaseUseCases.create({ supplier, items, notes }, req.user!.id));
+    res.status(201).json(await purchaseUseCases.create({ supplier, items, notes }, res.locals.user.id));
   },
 };
