@@ -12,6 +12,31 @@ export interface SaleAmounts {
   paymentMethod: PaymentMethod;
 }
 
+export interface ComparableSale {
+  client: unknown;
+  items: Array<{ product: unknown; quantity: number; price: number }>;
+  total: number;
+  paid?: number;
+  paymentMethod?: PaymentMethod;
+  note?: string;
+  createdBy?: unknown;
+}
+
+/** Indica si dos ventas tienen el mismo contenido, para reconocer un reenvío. */
+export function isSameSale(a: ComparableSale, b: ComparableSale): boolean {
+  const signature = (sale: ComparableSale) =>
+    JSON.stringify([
+      String(sale.client),
+      sale.items.map((item) => [String(item.product), item.quantity, item.price]),
+      sale.total,
+      sale.paid,
+      sale.paymentMethod,
+      (sale.note ?? '').trim(),
+      String(sale.createdBy ?? ''),
+    ]);
+  return signature(a) === signature(b);
+}
+
 /** Redondea a centavos para evitar errores de coma flotante (0.1 + 0.2). */
 const toCents = (value: number) => Math.round(value * 100);
 const fromCents = (cents: number) => cents / 100;

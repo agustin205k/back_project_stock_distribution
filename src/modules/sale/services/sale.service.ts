@@ -19,6 +19,7 @@ export interface SaleData {
   paymentMethod?: PaymentMethod;
   note?: string;
   createdBy?: Types.ObjectId | string;
+  requestId?: string;
 }
 
 /** Datos de la venta que usa la caja. */
@@ -32,6 +33,8 @@ export interface RegisterSaleData {
 export const saleService = {
   create: async (data: SaleData) =>
     Sale.create({ ...data, items: await withProductNames(data.items) }),
+
+  findByRequestId: (requestId: string) => Sale.findOne({ requestId }),
 
   /** Resumen en pesos de las ventas desde `from` (incluido) hasta `to` (excluido). */
   async summaryBetween(from: Date, to: Date): Promise<SalesSummary> {

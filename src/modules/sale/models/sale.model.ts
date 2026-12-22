@@ -10,6 +10,8 @@ export interface ISale {
   paymentMethod: PaymentMethod;
   note?: string;
   createdBy?: Types.ObjectId;
+  /** Clave del intento de guardado: evita que un reenvío cree otra venta. */
+  requestId?: string;
 }
 
 const saleItemSchema = new Schema<OrderItem>(
@@ -35,8 +37,15 @@ const saleSchema = new Schema<ISale>(
     },
     note: { type: String, trim: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    requestId: { type: String },
   },
   { timestamps: true },
+);
+
+// Solo cuentan las ventas con clave: las anteriores no la tienen.
+saleSchema.index(
+  { requestId: 1 },
+  { unique: true, partialFilterExpression: { requestId: { $type: 'string' } } },
 );
 
 export const Sale = model<ISale>('Sale', saleSchema);

@@ -26,6 +26,13 @@ saleRouter.post(
   body('total').optional().isFloat({ min: 0 }).withMessage('Total inválido'),
   body('paid').optional().isFloat({ min: 0 }).withMessage('Importe cobrado inválido').toFloat(),
   body('paymentMethod').optional().isIn(Object.values(PaymentMethod)),
+  // Clave que genera el front por cada intento: si la reenvía, no se duplica la venta.
+  body('requestId')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 1, max: 100 })
+    .withMessage('Clave de la solicitud inválida'),
   validate,
   saleController.create,
 );
