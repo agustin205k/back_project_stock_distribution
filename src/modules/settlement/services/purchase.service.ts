@@ -19,6 +19,15 @@ export const purchaseService = {
       .sort({ date: -1 })
       .limit(200),
 
+  /** Centavos comprados en el período. */
+  async totalCentsBetween(from: Date, to: Date) {
+    const [result] = await PurchaseModel.aggregate<{ total: number }>([
+      { $match: { date: { $gte: from, $lt: to } } },
+      { $group: { _id: null, total: { $sum: '$totalCents' } } },
+    ]);
+    return result?.total ?? 0;
+  },
+
   findById: (id: string) => PurchaseModel.findById(id).populate('supplier', 'name'),
 
   /**

@@ -48,6 +48,31 @@ const saleService = {
     return await SaleModel.find().sort({ createdAt: -1 });
   },
 
+  // Ventas concretadas en un período. Una visita pasa a "compro" una sola
+  // vez y después no se edita, así que updatedAt es el momento de la venta
+  // aunque la visita se haya creado antes.
+  listSoldBetween: async (from: Date, to: Date): Promise<SaleDocument[]> => {
+    return await SaleModel.find({
+      status: "compro",
+      updatedAt: { $gte: from, $lt: to },
+    });
+  },
+
+  // Total vendido en un mes (AAAA-MM), en pesos.
+  totalOfMonth: async (month: string): Promise<number> => {
+    const [result] = await SaleModel.aggregate<{ total: number }>([
+      {
+        $match: {
+          status: "compro",
+          date: { $gte: `${month}-01`, $lte: `${month}-31` },
+        },
+      },
+      { $group: { _id: null, total: { $sum: "$total" } } },
+    ]);
+
+    return result?.total ?? 0;
+  },
+
   // Actualizar una visita o venta.
   update: async (
     id: string,
