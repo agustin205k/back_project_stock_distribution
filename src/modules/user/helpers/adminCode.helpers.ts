@@ -1,8 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export const MIN_ADMIN_CODE_LENGTH = 6;
+export const MAX_ADMIN_CODE_LENGTH = 30;
 
-/** Código configurado en el servidor. Falla si falta o es muy corto. */
+/**
+ * Código inicial del servidor: vale hasta que el administrador elige el suyo
+ * desde la app. Falla si falta o es muy corto.
+ */
 export function configuredAdminCode(): string {
   const code = process.env.ADMIN_CODE?.trim() ?? "";
 
