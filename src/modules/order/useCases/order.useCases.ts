@@ -4,13 +4,14 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../../shared/e
 import { clientsServices } from '../../client/services/client.service';
 import { productsServices } from '../../product/services/product.service';
 import type { OrderItem } from '../models/order.model';
-import { orderService } from '../services/order.service';
+import { orderService, type OrderCustomer } from '../services/order.service';
 
 export interface CreateOrderInput {
   client?: string | null;
   items: Array<{ product: string; quantity: number }>;
   paymentMethod: PaymentMethod;
   note?: string;
+  customer?: OrderCustomer;
 }
 
 const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
@@ -50,6 +51,7 @@ export const orderUseCases = {
       total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
       paymentMethod: input.paymentMethod,
       note: input.note,
+      ...input.customer,
     });
   },
 

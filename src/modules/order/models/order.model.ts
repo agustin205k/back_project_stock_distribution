@@ -16,6 +16,10 @@ export interface Order {
   customerName?: string;
   customerPhone?: string;
   address?: string;
+  lat?: number;
+  lng?: number;
+  /** De dónde vino: sin valor, lo cargó el administrador. */
+  origin?: 'TIENDA_WEB';
   items: OrderItem[];
   total: number;
   status: OrderStatus;
@@ -39,6 +43,9 @@ const orderSchema = new Schema<Order>(
     customerName: { type: String, trim: true },
     customerPhone: { type: String, trim: true },
     address: { type: String, trim: true },
+    lat: { type: Number, min: -90, max: 90 },
+    lng: { type: Number, min: -180, max: 180 },
+    origin: { type: String, enum: ['TIENDA_WEB'] },
     items: { type: [orderItemSchema], required: true },
     total: { type: Number, required: true, min: 0 },
     status: { type: String, enum: Object.values(OrderStatus), default: OrderStatus.PENDIENTE },
