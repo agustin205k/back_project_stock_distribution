@@ -31,6 +31,9 @@ export const expenseService = {
   cashCentsBetween: (from: Date, to: Date) =>
     sumCents({ date: { $gte: from, $lt: to }, paymentMethod: PaymentMethod.EFECTIVO }),
 
+  transferCentsBetween: (from: Date, to: Date) =>
+    sumCents({ date: { $gte: from, $lt: to }, paymentMethod: PaymentMethod.TRANSFERENCIA }),
+
   /** Devuelve null si ya estaba anulado. */
   cancel: (id: string, cancelledBy: string) =>
     ExpenseModel.findOneAndUpdate(

@@ -40,6 +40,14 @@ const saleErrors: Record<string, { status: number; message: string }> = {
     status: 400,
     message: "El medio de pago no es válido",
   },
+  "ALIAS-INVALIDO": {
+    status: 400,
+    message: "Ese alias no está agendado",
+  },
+  "ENVASES-DEVUELTOS-INVALIDOS": {
+    status: 400,
+    message: "La cantidad de envases devueltos no es válida",
+  },
   "PAGO-INICIAL-INVALIDO": {
     status: 400,
     message: "El pago inicial no es válido",
@@ -75,7 +83,7 @@ const saleErrors: Record<string, { status: number; message: string }> = {
   "SOLICITUD-ID-CONFLICTO": {
     status: 409,
     message:
-      "Esta venta ya se había guardado con otros datos. Revisá el historial del cliente antes de cargarla de nuevo.",
+      "Esta venta ya se había guardado con otros datos. Revisá la cuenta corriente del cliente antes de cargarla de nuevo.",
   },
   "VISITA-PENDIENTE-DE-ACTUALIZAR": {
     status: 409,

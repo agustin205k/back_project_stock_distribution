@@ -17,7 +17,10 @@ export const supplierMovementService = {
   create: (data: SupplierMovementData) => SupplierMovementModel.create(data),
 
   listBySupplier: (supplier: string) =>
-    SupplierMovementModel.find({ supplier }).sort({ date: -1 }).limit(200),
+    SupplierMovementModel.find({ supplier })
+      .populate('purchase', 'invoiceNumber items.name items.quantity')
+      .sort({ date: -1, _id: -1 })
+      .limit(200),
 
   /** Pagos en efectivo del período. */
   async cashPaymentsCentsBetween(from: Date, to: Date) {

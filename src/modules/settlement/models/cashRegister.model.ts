@@ -17,6 +17,8 @@ const cashRegisterSchema = new Schema(
     supplierPaymentsCents: { type: Number, default: 0, min: 0 },
     /** Gastos pagados en efectivo. */
     expensesCents: { type: Number, default: 0, min: 0 },
+    /** Gastos pagados por transferencia: no salen del efectivo de la caja. */
+    transferExpensesCents: { type: Number, default: 0, min: 0 },
     /** Puede quedar negativo si salió más efectivo del que entró. */
     expectedCashCents: { type: Number, default: 0 },
     countedCashCents: { type: Number, default: 0, min: 0 },

@@ -23,6 +23,8 @@ interface AccountMovement {
   type: AccountMovementType;
   amount: number;
   paymentMethod?: AccountPaymentMethod;
+  // Alias al que se transfirió (sólo si se cobró por transferencia).
+  transferAlias?: string;
   description: string;
   reference?: string;
   // Clave de idempotencia: índice único en MongoDB. Si se repite el
@@ -49,6 +51,7 @@ const accountMovementSchema = new Schema<AccountMovement>(
       },
     },
     paymentMethod: { type: String, enum: PAYMENT_METHODS },
+    transferAlias: { type: String, trim: true, lowercase: true, maxlength: 60 },
     description: { type: String, required: true, trim: true, maxlength: 500 },
     reference: { type: String, trim: true, maxlength: 400 },
     uniqueKey: { type: String, required: true, trim: true, maxlength: 500 },
