@@ -69,6 +69,16 @@ beforeEach(async () => {
     "addAdminCodeAttempt",
     async (_id: string, max: number) => (attempts++ < max ? account : null),
   );
+  account.adminCodeHash = undefined;
+  mock.method(usersServices, "findAccountById", async () => account);
+  mock.method(
+    usersServices,
+    "saveAdminCode",
+    async (_id: string, hash: string) => {
+      account.adminCodeHash = hash;
+      attempts = 0;
+    },
+  );
   mock.method(usersServices, "clearAdminCodeAttempts", async () => {
     attempts = 0;
   });
@@ -160,6 +170,35 @@ test("sin código configurado nadie entra a la administración", async () => {
   });
 
   assert.equal(status, 503);
+});
+
+test("el administrador elige el código y el anterior deja de servir", async () => {
+  process.env.ADMIN_CODE = "";
+  const token = await login();
+  const change = (password: string, code: string) =>
+    call("/users/admin-code", token, { password, code });
+  const enter = async (code: string) =>
+    (await call("/users/admin-access", token, { code })).status;
+
+  assert.equal((await change(PASSWORD, "elegido-1")).status, 200);
+  assert.equal(await enter("elegido-1"), 200);
+  assert.notEqual(account.adminCodeHash, "elegido-1");
+
+  assert.equal((await change(PASSWORD, "elegido-2")).status, 200);
+  assert.equal(await enter("elegido-1"), 403);
+  assert.equal(await enter("elegido-2"), 200);
+});
+
+test("no cambia el código sin la contraseña, sin sesión o si es muy corto", async () => {
+  const token = await login();
+  const status = async (session: string, password: unknown, code: unknown) =>
+    (await call("/users/admin-code", session, { password, code })).status;
+
+  assert.equal(await status(token, "incorrecta", "elegido-1"), 403);
+  assert.equal(await status("", PASSWORD, "elegido-1"), 401);
+  assert.equal(await status(token, PASSWORD, "12345"), 400);
+  assert.equal(await status(token, { $ne: "" }, "elegido-1"), 400);
+  assert.equal(account.adminCodeHash, undefined);
 });
 
 test("ingresar sin email o contraseña responde 400", async () => {

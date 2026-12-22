@@ -9,6 +9,8 @@ interface User {
   password: string;
   role: Role;
   active: boolean;
+  // Código de administrador elegido desde la app (hash). Sin él vale ADMIN_CODE.
+  adminCodeHash?: string;
   // Intentos de código de administrador y hasta cuándo se cuentan.
   adminCodeAttempts: number;
   adminCodeWindowEndsAt?: Date | null;
@@ -36,6 +38,7 @@ const userSchema = new Schema<User>(
       required: true,
       default: true,
     },
+    adminCodeHash: { type: String, select: false },
     adminCodeAttempts: { type: Number, default: 0 },
     adminCodeWindowEndsAt: { type: Date, default: null },
   },
