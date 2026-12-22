@@ -22,6 +22,13 @@ function withoutPhotoFields<T extends Partial<Client>>(data: T): T {
   delete copy.photoUrl;
   delete copy.photoPublicId;
 
+  // Tampoco se aceptan operadores de MongoDB ("$set") ni rutas ("a.b").
+  for (const key of Object.keys(copy)) {
+    if (key.startsWith("$") || key.includes(".")) {
+      delete copy[key as keyof T];
+    }
+  }
+
   return copy;
 }
 
@@ -167,10 +174,11 @@ const clientUseCases = {
       }
     }
 
-    const previousContainers = {
+    const previousContainers: Required<ContainerCounts> = {
       containers12L: foundClient.containers12L,
       containers20L: foundClient.containers20L,
       sodaContainers: foundClient.sodaContainers,
+      naturalDispenser: foundClient.naturalDispenser,
     };
 
     return await withTransaction(async (session) => {

@@ -3,9 +3,14 @@ import { userUseCases } from "../useCases/user.useCases";
 
 const userController = {
   login: async (req: Request, res: Response): Promise<void> => {
-    try {
-      const { email, password } = req.body;
+    const { email, password } = (req.body ?? {}) as Record<string, unknown>;
 
+    if (typeof email !== "string" || typeof password !== "string") {
+      res.status(400).json({ message: "Ingresá el email y la contraseña" });
+      return;
+    }
+
+    try {
       const result = await userUseCases.login(email, password);
 
       res.status(200).json({

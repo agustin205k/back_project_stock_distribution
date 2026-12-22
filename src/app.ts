@@ -9,10 +9,12 @@ import { clientRouter } from './modules/client/routes/client.router';
 import { inventoryRouter } from './modules/inventory/routes/inventory.router';
 import { saleRouter } from './modules/sale/routes/sale.router';
 import { accountsRouter } from './modules/account/routes/account.router';
+import { orderRouter } from './modules/order/routes/order.router';
 import { deliveryRouter } from './modules/delivery/routes/delivery.router';
 import { gpsRouter } from './modules/gps/routes/gpsPosition.router';
 import { supplierRouter } from './modules/settlement/routes/supplier.router';
 import { purchaseRouter } from './modules/settlement/routes/purchase.router';
+import { settlementRouter } from './modules/settlement/routes/settlement.router';
 
 const app = express();
 
@@ -46,11 +48,13 @@ app.use('/products', productRouter);
 app.use('/clients', clientRouter);
 app.use('/inventory', inventoryRouter);
 app.use('/sales', saleRouter);
+app.use('/orders', orderRouter);
 app.use('/accounts', accountsRouter);
 app.use('/deliveries', deliveryRouter);
 app.use('/gps', gpsRouter);
 app.use('/suppliers', supplierRouter);
 app.use('/purchases', purchaseRouter);
+app.use('/settlements', settlementRouter);
 
 app.use(errorHandler);
 

@@ -65,6 +65,23 @@ const accountMovementServices = {
 
     return await finalQuery;
   },
+
+  // Deudas cobradas en efectivo en un período, en pesos. "venta-cobrada" no
+  // cuenta: esa plata ya está en la venta.
+  cashPaymentsBetween: async (from: Date, to: Date): Promise<number> => {
+    const [result] = await AccountMovementModel.aggregate<{ total: number }>([
+      {
+        $match: {
+          type: "pago",
+          paymentMethod: "efectivo",
+          createdAt: { $gte: from, $lt: to },
+        },
+      },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]);
+
+    return result?.total ?? 0;
+  },
 };
 
 export { accountMovementServices };

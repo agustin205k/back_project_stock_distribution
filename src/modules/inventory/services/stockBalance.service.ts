@@ -59,7 +59,7 @@ const stockBalanceServices = {
     return await StockBalanceModel.findOneAndUpdate(
       filter,
       { $inc: { [`warehouse.${sku}`]: delta } },
-      { new: true, session },
+      { returnDocument: "after", session },
     );
   },
 };

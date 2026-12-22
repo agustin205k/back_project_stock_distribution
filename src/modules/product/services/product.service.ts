@@ -4,6 +4,7 @@ import {
   ProductModel,
   type ProductDocument,
 } from "../models/product.model";
+import { escapeRegExp } from "../../../shared/utils/text.util";
 
 const productsServices = {
   create: async (product: Product): Promise<ProductDocument> => {
@@ -18,7 +19,7 @@ const productsServices = {
     name: string,
   ): Promise<ProductDocument | null> => {
     return await ProductModel.findOne({
-      name: { $regex: `^${name}$`, $options: "i" },
+      name: { $regex: `^${escapeRegExp(String(name).trim())}$`, $options: "i" },
     });
   },
 
@@ -32,6 +33,9 @@ const productsServices = {
     const update: Record<string, unknown> = {};
 
     if (assetRaw === "") {
+      if (Object.keys(fields).length > 0) {
+        update.$set = fields;
+      }
       // Sin asset fijo: se borra y el front vuelve a deducirlo del nombre.
       update.$unset = { asset: "" };
     } else if (assetRaw !== undefined) {
@@ -45,7 +49,7 @@ const productsServices = {
     }
 
     return await ProductModel.findByIdAndUpdate(id, update, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     });
   },
@@ -54,7 +58,7 @@ const productsServices = {
     return await ProductModel.findByIdAndUpdate(
       id,
       { $unset: { imageUrl: "", imagePublicId: "" } },
-      { new: true },
+      { returnDocument: "after" },
     );
   },
 

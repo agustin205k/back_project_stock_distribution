@@ -48,13 +48,39 @@ const saleService = {
     return await SaleModel.find().sort({ createdAt: -1 });
   },
 
-  // Actualizar una visita o venta.
-  update: async (
+  // Ventas concretadas en un período. Una visita pasa a "compro" una sola
+  // vez y después no se edita, así que updatedAt es el momento de la venta
+  // aunque la visita se haya creado antes.
+  listSoldBetween: async (from: Date, to: Date): Promise<SaleDocument[]> => {
+    return await SaleModel.find({
+      status: "compro",
+      updatedAt: { $gte: from, $lt: to },
+    });
+  },
+
+  // Total vendido en un mes (AAAA-MM), en pesos.
+  totalOfMonth: async (month: string): Promise<number> => {
+    const [result] = await SaleModel.aggregate<{ total: number }>([
+      {
+        $match: {
+          status: "compro",
+          date: { $gte: `${month}-01`, $lte: `${month}-31` },
+        },
+      },
+      { $group: { _id: null, total: { $sum: "$total" } } },
+    ]);
+
+    return result?.total ?? 0;
+  },
+
+  // Actualizar una visita sin compra. Devuelve null si otro dispositivo ya
+  // registró la compra: nunca se pisa una venta cerrada.
+  updatePending: async (
     id: string,
     data: Partial<Sale>,
   ): Promise<SaleDocument | null> => {
-    return await SaleModel.findByIdAndUpdate(id, data, {
-      new: true,
+    return await SaleModel.findOneAndUpdate({ _id: id, status: { $ne: "compro" } }, { $set: data }, {
+      returnDocument: "after",
       runValidators: true,
     });
   },

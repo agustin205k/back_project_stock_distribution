@@ -17,6 +17,14 @@ function removeImageFlag(body: ProductBody): boolean {
   return body.removeImage === true || body.removeImage === "true";
 }
 
+// Id mal escrito o datos que no pasan la validación del modelo.
+function isInvalidData(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === "CastError" || error.name === "ValidationError")
+  );
+}
+
 const productControllers = {
   list: async (_req: Request, res: Response) => {
     try {
@@ -59,6 +67,12 @@ const productControllers = {
         }
       }
 
+      if (isInvalidData(error)) {
+        return res.status(400).json({
+          message: "Los datos del producto no son válidos",
+        });
+      }
+
       return res.status(500).json({
         message: "Producto no creado",
       });
@@ -79,6 +93,12 @@ const productControllers = {
             message: "Producto no encontrado",
           });
         }
+      }
+
+      if (isInvalidData(error)) {
+        return res.status(400).json({
+          message: "Los datos del producto no son válidos",
+        });
       }
 
       return res.status(500).json({
@@ -126,6 +146,12 @@ const productControllers = {
         }
       }
 
+      if (isInvalidData(error)) {
+        return res.status(400).json({
+          message: "Los datos del producto no son válidos",
+        });
+      }
+
       return res.status(500).json({
         message: "Producto no actualizado",
       });
@@ -149,6 +175,12 @@ const productControllers = {
             message: "Producto no encontrado",
           });
         }
+      }
+
+      if (isInvalidData(error)) {
+        return res.status(400).json({
+          message: "Los datos del producto no son válidos",
+        });
       }
 
       return res.status(500).json({
