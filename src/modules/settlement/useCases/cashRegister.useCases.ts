@@ -19,17 +19,25 @@ const ALREADY_OPEN = 'Ya hay una caja abierta: cerrala antes de abrir otra';
 /** Ventas y plata que entró y salió entre la apertura y `until`. */
 async function getTotals(register: { openedAt: Date; openingCashCents: number }, until: Date) {
   const from = register.openedAt;
-  const [sales, clientPayments, supplierPaymentsCents, expensesCents] = await Promise.all([
+  const [
+    sales,
+    clientPayments,
+    supplierPaymentsCents,
+    expensesCents,
+    transferExpensesCents,
+  ] = await Promise.all([
     saleService.listSoldBetween(from, until),
     accountMovementServices.cashPaymentsBetween(from, until),
     supplierMovementService.cashPaymentsCentsBetween(from, until),
     expenseService.cashCentsBetween(from, until),
+    expenseService.transferCentsBetween(from, until),
   ]);
   const flow = {
     ...calculateSaleTotals(sales),
     clientPaymentsCents: toCents(clientPayments),
     supplierPaymentsCents,
     expensesCents,
+    transferExpensesCents,
   };
   return {
     ...flow,

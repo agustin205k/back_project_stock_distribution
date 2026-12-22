@@ -14,6 +14,7 @@ import { supplierUseCases } from './supplier.useCases';
 export interface CreatePurchaseInput {
   supplier: string;
   items: PurchaseItemInput[];
+  invoiceNumber?: string;
   notes?: string;
 }
 
@@ -36,7 +37,7 @@ export const purchaseUseCases = {
   /**
    * Registra la compra y carga el total en la cuenta corriente del proveedor. Todo junto o nada.
    */
-  async create({ supplier: supplierId, items, notes }: CreatePurchaseInput, recordedBy: string) {
+  async create({ supplier: supplierId, items, invoiceNumber, notes }: CreatePurchaseInput, recordedBy: string) {
     if (hasRepeatedArticles(items)) {
       throw new BadRequestError('Hay un artículo repetido en la compra');
     }
@@ -62,6 +63,7 @@ export const purchaseUseCases = {
         supplier: supplierId,
         items: purchased,
         totalCents,
+        invoiceNumber,
         notes,
         recordedBy,
       });

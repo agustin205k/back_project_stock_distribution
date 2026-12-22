@@ -46,6 +46,12 @@ purchaseRouter.post(
     .isInt({ min: 1, max: 10_000_000_000 })
     .withMessage('El costo debe ser un entero en centavos mayor a 0')
     .toInt(),
+  body('invoiceNumber')
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ max: 40 })
+    .withMessage('Número de boleta inválido'),
   body('notes').optional().isString().trim().isLength({ max: 200 }).withMessage('Nota inválida'),
   validate,
   purchaseController.create,

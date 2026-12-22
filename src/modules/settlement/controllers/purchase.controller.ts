@@ -12,7 +12,14 @@ export const purchaseController = {
   },
 
   create: async (req: Request, res: Response) => {
-    const { supplier, items, notes } = req.body;
-    res.status(201).json(await purchaseUseCases.create({ supplier, items, notes }, res.locals.user.id));
+    const { supplier, items, invoiceNumber, notes } = req.body;
+    res
+      .status(201)
+      .json(
+        await purchaseUseCases.create(
+          { supplier, items, invoiceNumber, notes },
+          res.locals.user.id,
+        ),
+      );
   },
 };

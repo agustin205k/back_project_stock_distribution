@@ -1,4 +1,6 @@
 
+import mongoose from "mongoose";
+import { ReceiptCounterModel } from "../models/receiptCounter.model";
 import {
   SaleModel,
   type Sale,
@@ -6,6 +8,21 @@ import {
 } from "../models/sale.model";
 
 const saleService = {
+  // Todo o nada: los servicios de adentro se suman solos a la transacción.
+  inTransaction: <T>(work: () => Promise<T>): Promise<T> =>
+    mongoose.connection.transaction(work) as Promise<T>,
+
+  // Siguiente número de boleta.
+  nextReceiptNumber: async (): Promise<number> => {
+    const counter = await ReceiptCounterModel.findOneAndUpdate(
+      { _id: "ventas" },
+      { $inc: { value: 1 } },
+      { upsert: true, returnDocument: "after" },
+    );
+
+    return counter.value;
+  },
+
   // Crear una visita o venta.
   create: async (sale: Sale): Promise<SaleDocument> => {
     return await SaleModel.create(sale);
