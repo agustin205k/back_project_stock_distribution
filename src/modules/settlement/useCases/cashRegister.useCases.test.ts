@@ -26,6 +26,7 @@ beforeEach(() => {
   stub(accountMovementServices, 'cashPaymentsBetween', 1200.5);
   stub(supplierMovementService, 'cashPaymentsCentsBetween', 40_000);
   stub(expenseService, 'cashCentsBetween', 10_050);
+  stub(expenseService, 'transferCentsBetween', 70_000);
 });
 
 afterEach(() => mock.restoreAll());
@@ -37,6 +38,8 @@ test('al cerrar calcula el efectivo esperado y la diferencia', async () => {
   assert.equal(closed.expectedCashCents, 720_000);
   assert.equal(closed.differenceCents, -20_000);
   assert.equal(closed.transferTotalCents, 300_000);
+  // Los gastos por transferencia se informan, pero no descuentan efectivo.
+  assert.equal(closed.transferExpensesCents, 70_000);
   assert.equal(closed.fiadoTotalCents, 150_000);
   assert.equal(closed.totalCents, 1_000_000);
 });

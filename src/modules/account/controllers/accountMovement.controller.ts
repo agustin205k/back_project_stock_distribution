@@ -64,6 +64,11 @@ function respondError(res: Response, error: unknown, message: string): void {
       return;
     }
 
+    if (error.message === "ALIAS-INVALIDO") {
+      res.status(400).json({ message: "Ese alias no está agendado" });
+      return;
+    }
+
     if (error.message === "DESCRIPCION-REQUERIDA") {
       res.status(400).json({
         message: "Tenés que indicar una descripción del movimiento",
@@ -172,6 +177,7 @@ const accountMovementControllers = {
           type: body.type,
           amount: body.amount,
           paymentMethod: body.paymentMethod,
+          transferAlias: body.transferAlias,
           description: body.description,
           reference: body.reference,
           uniqueKey: body.uniqueKey,

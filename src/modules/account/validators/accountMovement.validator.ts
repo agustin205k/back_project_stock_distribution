@@ -30,6 +30,14 @@ const createMovementValidator = [
     .isIn(PAYMENT_METHODS as unknown as string[])
     .withMessage("Medio de pago no válido"),
 
+  body("transferAlias")
+    .optional()
+    .isString()
+    .withMessage("El alias debe ser un texto")
+    .trim()
+    .isLength({ max: 60 })
+    .withMessage("El alias no es válido"),
+
   body("description")
     .isString()
     .withMessage("La descripción debe ser un texto")

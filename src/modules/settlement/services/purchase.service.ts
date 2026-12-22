@@ -6,6 +6,7 @@ export interface PurchaseData {
   supplier: Types.ObjectId | string;
   items: PurchaseItem[];
   totalCents: number;
+  invoiceNumber?: string;
   notes?: string;
   recordedBy: Types.ObjectId | string;
 }
