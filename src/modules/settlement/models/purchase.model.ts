@@ -22,6 +22,8 @@ const purchaseSchema = new Schema(
     supplier: { type: Types.ObjectId, ref: 'Supplier', required: true },
     items: { type: [purchaseItemSchema], required: true },
     totalCents: { type: Number, required: true, min: 0 },
+    /** Número de la boleta o factura del proveedor. */
+    invoiceNumber: { type: String, trim: true, maxlength: 40 },
     notes: { type: String, trim: true },
     recordedBy: { type: Types.ObjectId, ref: 'User', required: true },
     date: { type: Date, required: true, default: Date.now },

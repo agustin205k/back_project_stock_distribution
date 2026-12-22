@@ -8,6 +8,13 @@ import {
 import { ProductModel } from "../../product/models/product.model";
 import { clientsServices } from "../../client/services/client.service";
 import { saleService } from "../services/sale.service";
+import { transferAliasService } from "../../transferAlias/services/transferAlias.service";
+import {
+  CONTAINER_FIELDS,
+  containerOf,
+  parseReturned,
+  type ContainerCount,
+} from "../helpers/containers.helpers";
 
 interface RequestedProduct {
   productId: string;
@@ -26,6 +33,8 @@ interface CreateSaleData {
   paymentMethod?: Sale["paymentMethod"];
   initialPayment?: number;
   requestId?: string;
+  transferAlias?: string;
+  returnedContainers?: Partial<ContainerCount>;
 }
 
 const validDays = [
@@ -121,6 +130,30 @@ function normalizeRequestId(value: unknown): string | undefined {
   return clean;
 }
 
+// Alias de la transferencia, o "" si la venta no se pagó así.
+function aliasOf(data: CreateSaleData): string {
+  if (data.status !== "compro" || data.paymentMethod !== "transferencia") {
+    return "";
+  }
+
+  return typeof data.transferAlias === "string"
+    ? data.transferAlias.trim().toLowerCase()
+    : "";
+}
+
+// Es opcional: puede que todavía no haya ningún alias agendado.
+async function prepareAlias(data: CreateSaleData): Promise<string | undefined> {
+  const alias = aliasOf(data);
+
+  if (!alias) return undefined;
+
+  if (!(await transferAliasService.findByAlias(alias))) {
+    throw new Error("ALIAS-INVALIDO");
+  }
+
+  return alias;
+}
+
 // Un reenvío trae los mismos datos. Los precios no se comparan: pueden haber
 // cambiado entre un envío y otro sin que la venta sea distinta.
 function isSameRequest(sale: Sale, data: CreateSaleData): boolean {
@@ -140,6 +173,12 @@ function isSameRequest(sale: Sale, data: CreateSaleData): boolean {
     sale.status === data.status &&
     (data.status !== "compro" || sale.paymentMethod === data.paymentMethod) &&
     sameInitialPayment &&
+    (sale.transferAlias ?? "") === aliasOf(data) &&
+    CONTAINER_FIELDS.every(
+      (field) =>
+        (sale.returnedContainers?.[field] ?? 0) ===
+        (data.status === "compro" ? (data.returnedContainers?.[field] ?? 0) : 0),
+    ) &&
     productsOf(sale.products) === productsOf(data.products)
   );
 }
@@ -157,8 +196,18 @@ function isDuplicateError(error: unknown): boolean {
 async function prepareProducts(
   data: CreateSaleData,
   client: Awaited<ReturnType<typeof clientsServices.getById>>,
-): Promise<{ soldProducts: SoldProduct[]; total: number }> {
+): Promise<{
+  soldProducts: SoldProduct[];
+  total: number;
+  taken: ContainerCount;
+}> {
   const soldProducts: SoldProduct[] = [];
+  // Envases llenos que se lleva el cliente.
+  const taken: ContainerCount = {
+    sodaContainers: 0,
+    containers12L: 0,
+    containers20L: 0,
+  };
   let total = 0;
 
   if (data.status !== "compro") {
@@ -166,7 +215,7 @@ async function prepareProducts(
       throw new Error("VISITA-SIN-COMPRA-NO-PUEDE-TENER-PRODUCTOS");
     }
 
-    return { soldProducts, total };
+    return { soldProducts, total, taken };
   }
 
   if (data.products.length === 0) {
@@ -211,10 +260,14 @@ async function prepareProducts(
       subtotal,
     });
 
+    const container = containerOf(product);
+
+    if (container) taken[container] += requested.quantity;
+
     total += subtotal;
   }
 
-  return { soldProducts, total };
+  return { soldProducts, total, taken };
 }
 
 // Valida y normaliza el medio de pago / pago inicial.
@@ -251,6 +304,22 @@ function preparePayment(data: CreateSaleData, total: number): number {
   }
 
   return initialPayment;
+}
+
+// Al cerrar una compra actualiza los envases que tiene el cliente. Si no se
+// informaron los devueltos no se toca la ficha.
+async function exchangeContainers(
+  clientId: string,
+  taken: ContainerCount,
+  returned: ContainerCount | undefined,
+): Promise<void> {
+  if (!returned) return;
+
+  await clientsServices.exchangeContainers(clientId, {
+    sodaContainers: taken.sodaContainers - returned.sodaContainers,
+    containers12L: taken.containers12L - returned.containers12L,
+    containers20L: taken.containers20L - returned.containers20L,
+  });
 }
 
 const saleUseCases = {
@@ -306,11 +375,16 @@ const saleUseCases = {
 
     // 5. Preparar los productos y el pago.
 
-    const { soldProducts, total } = await prepareProducts(
+    const { soldProducts, total, taken } = await prepareProducts(
       data,
       client,
     );
     const initialPayment = preparePayment(data, total);
+    const isPurchase = data.status === "compro";
+    const transferAlias = await prepareAlias(data);
+    const returnedContainers = isPurchase
+      ? parseReturned(data.returnedContainers)
+      : undefined;
 
     // 6. Guardar la visita o venta en MongoDB.
 
@@ -327,10 +401,20 @@ const saleUseCases = {
       paymentMethod: data.status === "compro" ? data.paymentMethod : undefined,
       initialPayment,
       requestId,
+      transferAlias,
+      returnedContainers,
     };
 
     try {
-      return await saleService.create(newSale);
+      if (!isPurchase) return await saleService.create(newSale);
+
+      return await saleService.inTransaction(async () => {
+        const receiptNumber = await saleService.nextReceiptNumber();
+        const sale = await saleService.create({ ...newSale, receiptNumber });
+        await exchangeContainers(data.clientId, taken, returnedContainers);
+
+        return sale;
+      });
     } catch (error) {
       // Si dos envíos simultáneos cruzaron la guarda, se devuelve
       // la venta que ya quedó creada con la misma solicitud.
@@ -384,7 +468,7 @@ const saleUseCases = {
       throw new Error("CLIENTE-NOT-FOUND");
     }
 
-    const { soldProducts, total } = await prepareProducts(
+    const { soldProducts, total, taken } = await prepareProducts(
       data,
       client,
     );
@@ -398,20 +482,33 @@ const saleUseCases = {
       initialPayment,
     };
 
-    if (data.status === "compro") {
-      updateData.paymentMethod = data.paymentMethod;
-    }
+    const save = async (changes: Partial<Sale>): Promise<SaleDocument> => {
+      const updatedSale = await saleService.updatePending(id, changes);
 
-    const updatedSale = await saleService.updatePending(
-      id,
-      updateData,
-    );
+      if (!updatedSale) {
+        throw new Error("VENTA-COMPRO-NO-EDITABLE");
+      }
 
-    if (!updatedSale) {
-      throw new Error("VENTA-COMPRO-NO-EDITABLE");
-    }
+      return updatedSale;
+    };
 
-    return updatedSale;
+    if (data.status !== "compro") return await save(updateData);
+
+    const transferAlias = await prepareAlias(data);
+    const returnedContainers = parseReturned(data.returnedContainers);
+
+    return await saleService.inTransaction(async () => {
+      const sale = await save({
+        ...updateData,
+        paymentMethod: data.paymentMethod,
+        ...(transferAlias ? { transferAlias } : {}),
+        ...(returnedContainers ? { returnedContainers } : {}),
+        receiptNumber: await saleService.nextReceiptNumber(),
+      });
+      await exchangeContainers(data.clientId, taken, returnedContainers);
+
+      return sale;
+    });
   },
 
   // Listar todas las visitas y ventas.

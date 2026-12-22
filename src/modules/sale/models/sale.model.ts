@@ -1,4 +1,5 @@
 import { model, Schema, Types, type HydratedDocument } from "mongoose";
+import type { ContainerCount } from "../helpers/containers.helpers";
 
 type Day =
   | "Lunes"
@@ -37,6 +38,12 @@ interface Sale {
   initialPayment: number;
   debtReference?: string;
   requestId?: string;
+  // Alias al que se transfirió (sólo si se pagó por transferencia).
+  transferAlias?: string;
+  // Envases vacíos que devolvió el cliente en esta compra.
+  returnedContainers?: ContainerCount;
+  // Número de boleta. Las ventas anteriores a este campo no lo tienen.
+  receiptNumber?: number;
 }
 
 const soldProductSchema = new Schema<SoldProduct>(
@@ -138,6 +145,18 @@ const saleSchema = new Schema<Sale>(
     debtReference: {
       type: String,
     },
+    transferAlias: { type: String, trim: true, maxlength: 60 },
+    returnedContainers: {
+      type: new Schema<ContainerCount>(
+        {
+          sodaContainers: { type: Number, min: 0, default: 0 },
+          containers12L: { type: Number, min: 0, default: 0 },
+          containers20L: { type: Number, min: 0, default: 0 },
+        },
+        { _id: false },
+      ),
+    },
+    receiptNumber: { type: Number, min: 1 },
     // Clave de idempotencia: el frontend la genera por intento de guardado.
     // Si se reenvía la misma solicitud, se devuelve la venta ya creada.
     requestId: {
@@ -157,6 +176,9 @@ saleSchema.index({ clientId: 1, date: 1, deliverySignature: 1 });
 
 // Evita que el mismo intento de guardado cree dos ventas.
 saleSchema.index({ requestId: 1 }, { unique: true, sparse: true });
+
+// Dos ventas nunca comparten número de boleta.
+saleSchema.index({ receiptNumber: 1 }, { unique: true, sparse: true });
 
 type SaleDocument = HydratedDocument<Sale>;
 
