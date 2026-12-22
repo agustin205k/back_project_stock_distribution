@@ -13,6 +13,7 @@ import { deliveryRouter } from './modules/delivery/routes/delivery.router';
 import { gpsRouter } from './modules/gps/routes/gpsPosition.router';
 import { supplierRouter } from './modules/settlement/routes/supplier.router';
 import { purchaseRouter } from './modules/settlement/routes/purchase.router';
+import { settlementRouter } from './modules/settlement/routes/settlement.router';
 
 const app = express();
 
@@ -38,6 +39,7 @@ app.use('/deliveries', deliveryRouter);
 app.use('/gps', gpsRouter);
 app.use('/suppliers', supplierRouter);
 app.use('/purchases', purchaseRouter);
+app.use('/settlements', settlementRouter);
 
 app.use(errorHandler);
 
