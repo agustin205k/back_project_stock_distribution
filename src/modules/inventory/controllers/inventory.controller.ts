@@ -107,6 +107,13 @@ function respondError(res: Response, error: unknown, message: string): void {
       return;
     }
 
+    if (error.message === "COMPENSA-REPETIDA") {
+      res.status(409).json({
+        message: "Ese movimiento ya fue compensado",
+      });
+      return;
+    }
+
     if (error.message === "STOCK-INSUFICIENTE") {
       res.status(409).json({
         message: "Stock insuficiente en el depósito para este movimiento",

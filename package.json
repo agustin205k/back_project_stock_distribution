@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "main": "dist/main.js",
+  "type": "commonjs",
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "build": "tsc",

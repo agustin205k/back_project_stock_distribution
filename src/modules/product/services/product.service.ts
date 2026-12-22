@@ -4,6 +4,7 @@ import {
   ProductModel,
   type ProductDocument,
 } from "../models/product.model";
+import { escapeRegExp } from "../../../shared/utils/text.util";
 
 const productsServices = {
   create: async (product: Product): Promise<ProductDocument> => {
@@ -18,7 +19,7 @@ const productsServices = {
     name: string,
   ): Promise<ProductDocument | null> => {
     return await ProductModel.findOne({
-      name: { $regex: `^${name}$`, $options: "i" },
+      name: { $regex: `^${escapeRegExp(String(name).trim())}$`, $options: "i" },
     });
   },
 
@@ -26,8 +27,29 @@ const productsServices = {
     id: string,
     product: Partial<Product>,
   ): Promise<ProductDocument | null> => {
-    return await ProductModel.findByIdAndUpdate(id, product, {
-      new: true,
+    const { asset, ...fields } = product;
+    // El body llega como texto: un asset vacío significa "sin asset".
+    const assetRaw = asset as string | undefined;
+    const update: Record<string, unknown> = {};
+
+    if (assetRaw === "") {
+      if (Object.keys(fields).length > 0) {
+        update.$set = fields;
+      }
+      // Sin asset fijo: se borra y el front vuelve a deducirlo del nombre.
+      update.$unset = { asset: "" };
+    } else if (assetRaw !== undefined) {
+      update.$set = { ...fields, asset: assetRaw };
+    } else if (Object.keys(fields).length > 0) {
+      update.$set = fields;
+    }
+
+    if (Object.keys(update).length === 0) {
+      return await productsServices.getById(id);
+    }
+
+    return await ProductModel.findByIdAndUpdate(id, update, {
+      returnDocument: "after",
       runValidators: true,
     });
   },
@@ -36,7 +58,7 @@ const productsServices = {
     return await ProductModel.findByIdAndUpdate(
       id,
       { $unset: { imageUrl: "", imagePublicId: "" } },
-      { new: true },
+      { returnDocument: "after" },
     );
   },
 

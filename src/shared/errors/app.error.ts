@@ -40,6 +40,12 @@ export class ConflictError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Demasiados intentos, probá de nuevo más tarde') {
+    super(429, message, 'TOO_MANY_REQUESTS');
+  }
+}
+
 export class ValidationError extends AppError {
   constructor(message = 'Datos inválidos', details?: unknown) {
     super(422, message, 'VALIDATION_ERROR', details);

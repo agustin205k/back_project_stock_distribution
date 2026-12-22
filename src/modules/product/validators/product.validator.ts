@@ -1,5 +1,8 @@
 
 import { body } from "express-validator";
+import { ProductAsset } from "../../../shared/enums/productAsset.enum";
+
+const ASSETS_VALID = Object.values(ProductAsset);
 
 const createProductValidator = [
   body("name")
@@ -19,6 +22,13 @@ const createProductValidator = [
     .isBoolean()
     .withMessage("Activo debe ser true o false")
     .toBoolean(),
+
+  body("asset")
+    .optional({ values: "falsy" })
+    .isIn(ASSETS_VALID)
+    .withMessage(
+      `El asset debe ser uno de: ${ASSETS_VALID.join(", ")}`,
+    ),
 ];
 
 const actualizarProductoValidator = [
@@ -46,6 +56,13 @@ const actualizarProductoValidator = [
     .optional()
     .isBoolean()
     .withMessage("quitarImagen debe ser true o false"),
+
+  body("asset")
+    .optional({ values: "falsy" })
+    .isIn(ASSETS_VALID)
+    .withMessage(
+      `El asset debe ser uno de: ${ASSETS_VALID.join(", ")}`,
+    ),
 ];
 
 export {
