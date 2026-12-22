@@ -1,4 +1,5 @@
 import { Schema, model, type Types } from 'mongoose';
+import { ProductAsset } from '../../../shared/enums/productAsset.enum';
 import { ProductCategory } from '../../../shared/enums/productCategory.enum';
 
 export interface IPriceChange {
@@ -23,6 +24,8 @@ export interface IProduct {
   container?: Types.ObjectId | null;
   visibleInStore: boolean;
   active: boolean;
+  /** Dibujo del producto. Sin valor, el front lo deduce del nombre. */
+  asset?: ProductAsset | null;
   image?: IProductImage | null;
   priceHistory: IPriceChange[];
 }
@@ -56,6 +59,7 @@ const productSchema = new Schema<IProduct>(
     container: { type: Schema.Types.ObjectId, ref: 'Container', default: null },
     visibleInStore: { type: Boolean, default: true },
     active: { type: Boolean, default: true },
+    asset: { type: String, enum: [...Object.values(ProductAsset), null], default: null },
     // Imagen en Cloudinary. Solo la cambian los casos de uso, nunca el body directo.
     image: { type: productImageSchema, default: null },
     priceHistory: { type: [priceChangeSchema], default: [] },

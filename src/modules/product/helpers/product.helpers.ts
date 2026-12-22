@@ -10,6 +10,7 @@ const EDITABLE_FIELDS = [
   'container',
   'visibleInStore',
   'active',
+  'asset',
 ] as const satisfies ReadonlyArray<keyof ProductData>;
 
 /**
@@ -22,6 +23,10 @@ export function pickProductFields(body: Record<string, unknown>): Partial<Produc
     if (body[field] !== undefined) {
       data[field] = body[field];
     }
+  }
+  // Un dibujo vacío significa "sin dibujo".
+  if (data.asset !== undefined) {
+    data.asset = data.asset || null;
   }
   return data as Partial<ProductData>;
 }

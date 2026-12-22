@@ -5,6 +5,7 @@ import { authenticate } from '../../../middleware/jwt.middleware';
 import { imageUpload } from '../../../middleware/upload.middleware';
 import { validate } from '../../../middleware/validator.middleware';
 import { UserRole } from '../../../shared/enums/role.enum';
+import { ProductAsset } from '../../../shared/enums/productAsset.enum';
 import { ProductCategory } from '../../../shared/enums/productCategory.enum';
 import { productController } from '../controllers/product.controller';
 
@@ -26,6 +27,11 @@ const optionalFieldValidators = [
     .withMessage('Envase inválido'),
   body('visibleInStore').optional().isBoolean().withMessage('Valor inválido').toBoolean(),
   body('active').optional().isBoolean().withMessage('Valor inválido').toBoolean(),
+  // Vacío o null quita el dibujo.
+  body('asset')
+    .optional({ values: 'falsy' })
+    .isIn(Object.values(ProductAsset))
+    .withMessage('Dibujo inválido'),
 ];
 
 productRouter.get('/', productController.list);

@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import { ProductAsset } from '../../../shared/enums/productAsset.enum';
 import { ProductCategory } from '../../../shared/enums/productCategory.enum';
 import { Product, type IPriceChange, type IProductImage } from '../models/product.model';
 
@@ -12,6 +13,7 @@ export interface ProductData {
   container?: Types.ObjectId | string | null;
   visibleInStore?: boolean;
   active?: boolean;
+  asset?: ProductAsset | null;
   image?: IProductImage | null;
 }
 

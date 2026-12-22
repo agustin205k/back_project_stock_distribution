@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { ProductAsset } from '../../../shared/enums/productAsset.enum';
+import { Product } from '../models/product.model';
 import { pickProductFields, priceChanged } from './product.helpers';
 
 describe('pickProductFields', () => {
@@ -16,6 +18,27 @@ describe('pickProductFields', () => {
       stock: 0,
       container: null,
     });
+  });
+});
+
+describe('dibujo del producto', () => {
+  it('conserva el dibujo elegido', () => {
+    assert.deepEqual(pickProductFields({ asset: 'soda' }), { asset: ProductAsset.SODA });
+  });
+
+  it('vacío o null lo quita, y si no llega no se toca', () => {
+    assert.deepEqual(pickProductFields({ asset: '' }), { asset: null });
+    assert.deepEqual(pickProductFields({ asset: null }), { asset: null });
+    assert.deepEqual(pickProductFields({ price: 100 }), { price: 100 });
+  });
+
+  it('el modelo acepta un dibujo conocido o ninguno, y rechaza el resto', () => {
+    const errorFor = (asset?: unknown) =>
+      new Product({ name: 'Soda', price: 100, asset }).validateSync()?.errors.asset;
+    assert.equal(errorFor('soda'), undefined);
+    assert.equal(errorFor(null), undefined);
+    assert.equal(errorFor(), undefined);
+    assert.ok(errorFor('otro'));
   });
 });
 
