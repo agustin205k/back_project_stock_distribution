@@ -1,15 +1,14 @@
 import { Router } from 'express';
 import { body, param, query } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
+import { roleMiddleware } from '../../../middleware/role.middleware';
+import { authMiddleware } from '../../../middleware/auth.middleware';
 import { validate } from '../../../middleware/validator.middleware';
-import { UserRole } from '../../../shared/enums/role.enum';
 import { purchaseController } from '../controllers/purchase.controller';
 import { PURCHASE_ARTICLE_TYPES } from '../models/purchase.model';
 
 const purchaseRouter = Router();
 
-purchaseRouter.use(authenticate, authorize(UserRole.ADMIN));
+purchaseRouter.use(authMiddleware, roleMiddleware('admin'));
 
 purchaseRouter.get(
   '/',

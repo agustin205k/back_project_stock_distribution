@@ -3,31 +3,26 @@ import { cashRegisterUseCases } from '../useCases/cashRegister.useCases';
 
 export const cashRegisterController = {
   list: async (_req: Request, res: Response) => {
-    res.json(await cashRegisterUseCases.list());
+    res.json(await cashRegisterUseCases.listClosed());
   },
 
   getCurrent: async (_req: Request, res: Response) => {
     res.json(await cashRegisterUseCases.getCurrent());
   },
 
-  get: async (req: Request, res: Response) => {
-    res.json(await cashRegisterUseCases.getById(String(req.params.id)));
-  },
-
   open: async (req: Request, res: Response) => {
-    const { delivery, openingCashCents } = req.body;
     res
       .status(201)
-      .json(await cashRegisterUseCases.open(delivery, openingCashCents, req.user!.id));
+      .json(await cashRegisterUseCases.open(req.body.openingCashCents, res.locals.user.id));
   },
 
   close: async (req: Request, res: Response) => {
-    const { countedCashCents, notes, returns } = req.body;
+    const { countedCashCents, notes } = req.body;
     res.json(
       await cashRegisterUseCases.close(
         String(req.params.id),
-        { countedCashCents, notes, returns },
-        req.user!.id,
+        { countedCashCents, notes },
+        res.locals.user.id,
       ),
     );
   },

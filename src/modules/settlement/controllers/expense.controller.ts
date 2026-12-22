@@ -15,12 +15,12 @@ export const expenseController = {
         description,
         amountCents,
         paymentMethod,
-        recordedBy: req.user!.id,
+        recordedBy: res.locals.user.id,
       }),
     );
   },
 
   cancel: async (req: Request, res: Response) => {
-    res.json(await expenseUseCases.cancel(String(req.params.id), req.user!.id));
+    res.json(await expenseUseCases.cancel(String(req.params.id), res.locals.user.id));
   },
 };

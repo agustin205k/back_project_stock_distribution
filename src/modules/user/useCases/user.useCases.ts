@@ -1,72 +1,79 @@
-import bcrypt from 'bcrypt';
-import type { UserRole } from '../../../shared/enums/role.enum';
-import { ConflictError, NotFoundError } from '../../../shared/errors/app.error';
-import { userService, type UpdateUserData } from '../services/user.service';
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 
-const SALT_ROUNDS = 10;
+import type { Role, UserDocument } from "../models/user.model";
+import { configuredAdminCode, isSameCode } from "../helpers/adminCode.helpers";
+import { usersServices } from "../services/user.service";
 
-export interface CreateUserInput {
-  name: string;
-  email: string;
-  password: string;
-  role: UserRole;
+export const MAX_CODE_ATTEMPTS = 5;
+export const CODE_WINDOW_MS = 15 * 60 * 1000;
+
+// El administrador habilita el celular una sola vez y el repartidor no vuelve a
+// ingresar. Para cerrar todos los celulares a la vez se cambia JWT_KEY.
+const SESSION_DURATION = { employee: "365d", admin: "8h" } as const;
+
+type Session = {
+  token: string;
+  user: { id: string; name: string; email: string; role: Role };
+};
+
+// El rol de la sesión no sale de la base: es "employee" al iniciar sesión y
+// "admin" sólo después de ingresar el código.
+function createSession(user: UserDocument, role: Role): Session {
+  const jwtKey = process.env.JWT_KEY;
+
+  if (!jwtKey) {
+    throw new Error("Falta configurar JWT_KEY en el archivo .env");
+  }
+
+  const id = user._id.toString();
+
+  return {
+    token: jwt.sign({ id, role }, jwtKey, {
+      expiresIn: SESSION_DURATION[role],
+    }),
+    user: { id, name: user.name, email: user.email, role },
+  };
 }
 
-export const userUseCases = {
-  async create(input: CreateUserInput) {
-    const existing = await userService.findByEmail(input.email);
-    if (existing) {
-      throw new ConflictError('Ya existe un usuario con ese email');
+const userUseCases = {
+  login: async (email: string, password: string): Promise<Session> => {
+    const user = await usersServices.findAccountByEmail(email);
+
+    if (!user || user.active === false) {
+      throw new Error("INVALID-CREDENTIALS");
     }
 
-    const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
-    return userService.create({
-      name: input.name,
-      email: input.email,
-      passwordHash,
-      role: input.role,
-    });
+    const validPassword = await bcrypt.compare(password, user.password);
+
+    if (!validPassword) {
+      throw new Error("INVALID-CREDENTIALS");
+    }
+
+    return createSession(user, "employee");
   },
 
-  list: () => userService.list(),
+  /** Cambia la sesión a administrador si el código es correcto. */
+  enterAdmin: async (userId: string, code: string): Promise<Session> => {
+    const expected = configuredAdminCode();
+    const user = await usersServices.addAdminCodeAttempt(
+      userId,
+      MAX_CODE_ATTEMPTS,
+      CODE_WINDOW_MS,
+    );
 
-  async getById(id: string) {
-    const user = await userService.findById(id);
     if (!user) {
-      throw new NotFoundError('Usuario no encontrado');
-    }
-    return user;
-  },
-
-  async update(id: string, data: UpdateUserData & { password?: string }) {
-    const user = await userService.findById(id);
-    if (!user) {
-      throw new NotFoundError('Usuario no encontrado');
+      throw new Error("TOO-MANY-ATTEMPTS");
     }
 
-    if (data.email && data.email.toLowerCase() !== user.email) {
-      const existing = await userService.findByEmail(data.email);
-      if (existing) {
-        throw new ConflictError('Ya existe un usuario con ese email');
-      }
+    if (!isSameCode(code.trim(), expected)) {
+      throw new Error("INVALID-CODE");
     }
 
-    const { password, ...rest } = data;
-    const updated = await userService.update(id, rest);
+    await usersServices.clearAdminCodeAttempts(userId);
 
-    if (password) {
-      const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-      await userService.updatePasswordHash(id, passwordHash);
-    }
-
-    return updated;
-  },
-
-  async deactivate(id: string) {
-    const user = await userService.deactivate(id);
-    if (!user) {
-      throw new NotFoundError('Usuario no encontrado');
-    }
-    return user;
+    return createSession(user, "admin");
   },
 };
+
+export { userUseCases };
