@@ -5,6 +5,7 @@ import {
   ClientModel,
   type ClientDocument,
 } from "../models/client.model";
+import { escapeRegExp } from "../../../shared/utils/text.util";
 
 type ContainerField =
   | "sodaContainers"
@@ -40,7 +41,7 @@ const clientsServices = {
 
   findByName: async (name: string): Promise<ClientDocument | null> => {
     return await ClientModel.findOne({
-      name: { $regex: `^${name}$`, $options: "i" },
+      name: { $regex: `^${escapeRegExp(String(name).trim())}$`, $options: "i" },
     });
   },
 
@@ -49,8 +50,8 @@ const clientsServices = {
     client: Partial<Client>,
     session?: ClientSession,
   ): Promise<ClientDocument | null> => {
-    return await ClientModel.findByIdAndUpdate(id, client, {
-      new: true,
+    return await ClientModel.findByIdAndUpdate(id, { $set: client }, {
+      returnDocument: "after",
       runValidators: true,
       session,
     });
@@ -79,7 +80,7 @@ const clientsServices = {
     const client = await ClientModel.findOneAndUpdate(
       { _id: id, [campo]: { $gte: quantity } },
       { $inc: { [campo]: -quantity } },
-      { new: true, session },
+      { returnDocument: "after", session },
     );
 
     if (!client) {

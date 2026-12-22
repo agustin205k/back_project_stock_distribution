@@ -11,6 +11,12 @@ const productUseCases = {
     product: Product,
     image?: ImageToUpload,
   ): Promise<ProductDocument> => {
+    // Un asset vacío no es un asset: se descarta para que no truene el
+    // enum del modelo (el front lo manda sólo cuando hay valor).
+    if ((product.asset as string | undefined) === "") {
+      delete product.asset;
+    }
+
     const foundProduct = await productsServices.findByName(
       product.name,
     );
