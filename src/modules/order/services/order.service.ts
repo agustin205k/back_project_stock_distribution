@@ -1,9 +1,15 @@
 import type { Types } from 'mongoose';
 import type { OrderStatus } from '../../../shared/enums/orderStatus.enum';
 import type { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
-import { OrderModel, type OrderItem } from '../models/order.model';
+import { OrderModel, type Order, type OrderItem } from '../models/order.model';
 
-export interface OrderData {
+/** Datos de quien pide desde la tienda web, sin cliente registrado. */
+export type OrderCustomer = Pick<
+  Order,
+  'customerName' | 'customerPhone' | 'address' | 'lat' | 'lng' | 'origin'
+>;
+
+export interface OrderData extends OrderCustomer {
   client: Types.ObjectId | null;
   items: OrderItem[];
   total: number;
