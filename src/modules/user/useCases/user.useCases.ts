@@ -55,7 +55,6 @@ const userUseCases = {
 
   /** Cambia la sesión a administrador si el código es correcto. */
   enterAdmin: async (userId: string, code: string): Promise<Session> => {
-    const expected = configuredAdminCode();
     const user = await usersServices.addAdminCodeAttempt(
       userId,
       MAX_CODE_ATTEMPTS,
@@ -66,13 +65,35 @@ const userUseCases = {
       throw new Error("TOO-MANY-ATTEMPTS");
     }
 
-    if (!isSameCode(code.trim(), expected)) {
+    const isValid = user.adminCodeHash
+      ? await bcrypt.compare(code.trim(), user.adminCodeHash)
+      : isSameCode(code.trim(), configuredAdminCode());
+
+    if (!isValid) {
       throw new Error("INVALID-CODE");
     }
 
     await usersServices.clearAdminCodeAttempts(userId);
 
     return createSession(user, "admin");
+  },
+
+  /**
+   * El administrador elige el código. Se confirma con la contraseña de la
+   * cuenta, que el repartidor no tiene: sirve también si se olvidó el código.
+   */
+  changeAdminCode: async (
+    userId: string,
+    password: string,
+    code: string,
+  ): Promise<void> => {
+    const user = await usersServices.findAccountById(userId);
+
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      throw new Error("INVALID-PASSWORD");
+    }
+
+    await usersServices.saveAdminCode(userId, await bcrypt.hash(code, 10));
   },
 };
 

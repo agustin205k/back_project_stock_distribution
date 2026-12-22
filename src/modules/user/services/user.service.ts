@@ -47,6 +47,22 @@ const usersServices = {
       },
       { $inc: { adminCodeAttempts: 1 } },
       { returnDocument: "after" },
+    ).select("+adminCodeHash");
+  },
+
+  findAccountById: async (id: string): Promise<UserDocument | null> => {
+    return await UserModel.findOne({
+      _id: id,
+      role: "admin",
+      active: true,
+    }).select("+password");
+  },
+
+  /** Guarda el código nuevo y borra los intentos fallidos del anterior. */
+  saveAdminCode: async (id: string, adminCodeHash: string): Promise<void> => {
+    await UserModel.updateOne(
+      { _id: id },
+      { adminCodeHash, adminCodeAttempts: 0, adminCodeWindowEndsAt: null },
     );
   },
 
