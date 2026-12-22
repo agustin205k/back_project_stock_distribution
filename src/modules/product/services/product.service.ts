@@ -66,6 +66,10 @@ const productsServices = {
     return await ProductModel.find();
   },
 
+  listActive: async (): Promise<ProductDocument[]> => {
+    return await ProductModel.find({ active: true }).sort({ name: 1 });
+  },
+
   deleteById: async (id: string): Promise<ProductDocument | null> => {
     return await ProductModel.findByIdAndDelete(id);
   },
