@@ -459,6 +459,9 @@ const saleUseCases = {
     }
 
     if (existingSale.status === "compro") {
+      // La compra se guardó pero la respuesta no llegó: es el mismo envío.
+      if (isSameRequest(existingSale, data)) return existingSale;
+
       throw new Error("VENTA-COMPRO-NO-EDITABLE");
     }
 

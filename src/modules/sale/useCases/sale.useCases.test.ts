@@ -109,3 +109,19 @@ test("rechaza cantidades de envases inválidas", () => {
   }
   assert.equal(parseReturned(undefined), undefined);
 });
+
+test("reenviar la compra de una visita ya actualizada la devuelve; con otros datos se rechaza", async () => {
+  const data = sale();
+  const closed = await saleUseCases.create(data);
+  exchanged = [];
+  stub(saleService, "getById", async () => closed);
+  const update = mock.method(saleService, "updatePending", async () => null);
+
+  assert.equal(await saleUseCases.update(id(), data), closed);
+  await assert.rejects(
+    saleUseCases.update(id(), { ...data, paymentMethod: "efectivo" }),
+    /VENTA-COMPRO-NO-EDITABLE/,
+  );
+  assert.equal(update.mock.callCount(), 0);
+  assert.deepEqual(exchanged, []);
+});
