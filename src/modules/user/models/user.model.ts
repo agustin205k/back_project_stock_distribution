@@ -9,6 +9,9 @@ interface User {
   password: string;
   role: Role;
   active: boolean;
+  // Intentos de código de administrador y hasta cuándo se cuentan.
+  adminCodeAttempts: number;
+  adminCodeWindowEndsAt?: Date | null;
 }
 
 const userSchema = new Schema<User>(
@@ -33,6 +36,8 @@ const userSchema = new Schema<User>(
       required: true,
       default: true,
     },
+    adminCodeAttempts: { type: Number, default: 0 },
+    adminCodeWindowEndsAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
