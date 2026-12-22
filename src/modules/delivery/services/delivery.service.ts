@@ -67,7 +67,7 @@ const deliveryServices = {
     return await DeliveryModel.findOneAndUpdate(
       { _id: id, status: "active", revision: baseRevision },
       { $set: data, $inc: { revision: 1 } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
   },
 
@@ -83,7 +83,7 @@ const deliveryServices = {
         $set: { status: "finalizado", stage: "finalizado", items, closing },
         $inc: { revision: 1 },
       },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
   },
 

@@ -5,46 +5,29 @@ import { connectDb } from '../config/connectDb.config';
 import { UserModel } from '../modules/user/models/user.model';
 import { UserRole } from '../shared/enums/role.enum';
 
-interface SeedUser {
-  name: string;
-  email: string;
-  password: string;
-  role: UserRole;
-}
-
-const seedUsers: SeedUser[] = [
-  {
-    name: 'Administración',
-    email: (process.env.ADMIN_EMAIL ?? 'admin@azahares.local').toLowerCase(),
-    password: process.env.ADMIN_PASSWORD ?? 'Admin1234',
-    role: UserRole.ADMIN,
-  },
-  {
-    name: 'Empleado',
-    email: (process.env.EMPLOYEE_EMAIL ?? 'empleado@azahares.local').toLowerCase(),
-    password: process.env.EMPLOYEE_PASSWORD ?? 'Empleado1234',
-    role: UserRole.EMPLOYEE,
-  },
-];
-
+// Crea (o actualiza) la única cuenta de la app.
 async function seed() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+
+  if (!email || !password) {
+    throw new Error('Faltan ADMIN_EMAIL y ADMIN_PASSWORD en el archivo .env');
+  }
+
   await connectDb();
 
-  for (const user of seedUsers) {
-    const passwordHash = await bcrypt.hash(user.password, 10);
-    await UserModel.findOneAndUpdate(
-      { email: user.email },
-      {
-        name: user.name,
-        email: user.email,
-        password: passwordHash,
-        role: user.role,
-        active: true,
-      },
-      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
-    );
-    console.log(`Usuario listo: ${user.email} (${user.role})`);
-  }
+  await UserModel.findOneAndUpdate(
+    { email },
+    {
+      name: 'Azahares del Tafí',
+      email,
+      password: await bcrypt.hash(password, 10),
+      role: UserRole.ADMIN,
+      active: true,
+    },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+  );
+  console.log(`Cuenta lista: ${email}`);
 
   await mongoose.disconnect();
   console.log('Seed completado');

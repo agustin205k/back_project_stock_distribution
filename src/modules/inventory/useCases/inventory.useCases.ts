@@ -168,7 +168,7 @@ function validateData(
 
 async function resolveCompensating(
   data: MovementData,
-  _session: ClientSession,
+  session: ClientSession,
 ): Promise<{ quantity: number; origin: string; destination: string }> {
   const original = await stockMovementServices.findById(
     data.compensates as string,
@@ -184,6 +184,12 @@ async function resolveCompensating(
 
   if (original.type === "compensatorio") {
     throw new Error("COMPENSA-INVALIDA");
+  }
+
+  // Dos envíos a la vez chocan al actualizar los saldos: la transacción del
+  // segundo se repite y acá ya encuentra la compensación del primero.
+  if (await stockMovementServices.isCompensated(original.id, session)) {
+    throw new Error("COMPENSA-REPETIDA");
   }
 
   return {
@@ -359,6 +365,9 @@ const inventoryUseCases = {
         };
       }
     }
+
+    // Fuera de la transacción: en una base nueva todavía no existen los saldos.
+    await stockBalanceServices.getOrCreate();
 
     try {
       if (data.type === "llenado") {
