@@ -16,13 +16,13 @@ const seedUsers: SeedUser[] = [
   {
     name: 'Administración',
     email: (process.env.ADMIN_EMAIL ?? 'admin@azahares.local').toLowerCase(),
-    password: process.env.ADMIN_PASSWORD ?? 'admin123',
+    password: process.env.ADMIN_PASSWORD ?? 'Admin1234',
     role: UserRole.ADMIN,
   },
   {
     name: 'Empleado',
     email: (process.env.EMPLOYEE_EMAIL ?? 'empleado@azahares.local').toLowerCase(),
-    password: process.env.EMPLOYEE_PASSWORD ?? 'empleado123',
+    password: process.env.EMPLOYEE_PASSWORD ?? 'Empleado1234',
     role: UserRole.EMPLOYEE,
   },
 ];
