@@ -26,7 +26,25 @@ const productsServices = {
     id: string,
     product: Partial<Product>,
   ): Promise<ProductDocument | null> => {
-    return await ProductModel.findByIdAndUpdate(id, product, {
+    const { asset, ...fields } = product;
+    // El body llega como texto: un asset vacío significa "sin asset".
+    const assetRaw = asset as string | undefined;
+    const update: Record<string, unknown> = {};
+
+    if (assetRaw === "") {
+      // Sin asset fijo: se borra y el front vuelve a deducirlo del nombre.
+      update.$unset = { asset: "" };
+    } else if (assetRaw !== undefined) {
+      update.$set = { ...fields, asset: assetRaw };
+    } else if (Object.keys(fields).length > 0) {
+      update.$set = fields;
+    }
+
+    if (Object.keys(update).length === 0) {
+      return await productsServices.getById(id);
+    }
+
+    return await ProductModel.findByIdAndUpdate(id, update, {
       new: true,
       runValidators: true,
     });
