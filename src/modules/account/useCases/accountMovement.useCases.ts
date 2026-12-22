@@ -7,6 +7,7 @@ import {
   type AccountPaymentMethod,
 } from "../models/accountMovement.model";
 import { accountMovementServices } from "../services/accountMovement.service";
+import { transferAliasService } from "../../transferAlias/services/transferAlias.service";
 import { isDuplicateError } from "../../../shared/utils/withTransaction";
 import type { Role } from "../../user/models/user.model";
 
@@ -18,6 +19,7 @@ type AccountMovementData = {
   type: AccountMovementType;
   amount: number;
   paymentMethod?: AccountPaymentMethod;
+  transferAlias?: string;
   description: string;
   reference?: string;
   uniqueKey: string;
@@ -44,6 +46,12 @@ class UniqueKeyConflictError extends Error {
 function normalizeText(value: string | undefined): string | undefined {
   const text = value?.trim();
   return text ? text : undefined;
+}
+
+function aliasOf(data: AccountMovementData): string | undefined {
+  return data.paymentMethod === "transferencia"
+    ? normalizeText(data.transferAlias)?.toLowerCase()
+    : undefined;
 }
 
 // Compara el contenido recibido con el ya guardado, sin tocar usuarioId
@@ -88,6 +96,10 @@ function contentMatches(
     normalizeText(existing.reference) !==
     normalizeText(data.reference)
   ) {
+    return false;
+  }
+
+  if ((existing.transferAlias ?? "") !== (aliasOf(data) ?? "")) {
     return false;
   }
 
@@ -186,6 +198,12 @@ const accountMovementUseCases = {
       return { movement: existing, alreadyApplied: true };
     }
 
+    const transferAlias = aliasOf(data);
+
+    if (transferAlias && !(await transferAliasService.findByAlias(transferAlias))) {
+      throw new Error("ALIAS-INVALIDO");
+    }
+
     try {
       const movement = await accountMovementServices.create({
         clientId: data.clientId.trim(),
@@ -193,6 +211,7 @@ const accountMovementUseCases = {
         type: data.type,
         amount: data.amount,
         paymentMethod: data.paymentMethod,
+        transferAlias,
         description: data.description.trim(),
         reference: data.reference?.trim() || undefined,
         uniqueKey,

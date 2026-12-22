@@ -65,6 +65,27 @@ const clientsServices = {
     return await ClientModel.findByIdAndDelete(id);
   },
 
+  // Suma lo que se llevó lleno y resta lo que devolvió vacío. No baja de cero:
+  // la ficha puede tener menos envases que los que el cliente tenía de verdad.
+  exchangeContainers: async (
+    id: string,
+    difference: Record<
+      "sodaContainers" | "containers12L" | "containers20L",
+      number
+    >,
+  ): Promise<void> => {
+    const set = Object.fromEntries(
+      Object.entries(difference).map(([field, quantity]) => [
+        field,
+        { $max: [0, { $add: [{ $ifNull: [`$${field}`, 0] }, quantity] }] },
+      ]),
+    );
+
+    await ClientModel.updateOne({ _id: id }, [{ $set: set }], {
+      updatePipeline: true,
+    });
+  },
+
   subtractContainers: async (
     id: string,
     campo: ContainerField,
