@@ -9,6 +9,7 @@ import { authMiddleware } from "../../../middleware/auth.middleware";
 import type { UserDocument } from "../models/user.model";
 import { userRouter } from "../routes/user.router";
 import { usersServices } from "../services/user.service";
+import { RateLimitHit } from "../../../config/rateLimitStore.config";
 
 const CODE = "codigo-de-prueba";
 const PASSWORD = "Prueba123";
@@ -70,6 +71,10 @@ beforeEach(async () => {
   mock.method(usersServices, "clearAdminCodeAttempts", async () => {
     attempts = 0;
   });
+  // El límite de ingresos cuenta en la base: acá no hay ninguna conectada.
+  mock.method(RateLimitHit, "findOneAndUpdate", () => ({
+    lean: async () => ({ count: 1 }),
+  }));
   server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
 });
@@ -142,4 +147,8 @@ test("sin código configurado nadie entra a la administración", async () => {
   });
 
   assert.equal(status, 503);
+});
+
+test("ingresar sin email o contraseña responde 400", async () => {
+  assert.equal((await call("/users/login", "", {})).status, 400);
 });
