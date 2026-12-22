@@ -1,4 +1,7 @@
+import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
+import { ConflictError } from '../../../shared/errors/app.error';
 import { calculateSupplierAccount } from '../helpers/supplierAccount.helpers';
+import { cashRegisterService } from '../services/cashRegister.service';
 import {
   supplierMovementService,
   type SupplierMovementData,
@@ -25,8 +28,15 @@ export const supplierAccountUseCases = {
     };
   },
 
+  /** Igual que los gastos: el efectivo sale de la caja, así que tiene que estar abierta. */
   async registerPayment(id: string, payment: SupplierPaymentInput, recordedBy: string) {
     await supplierUseCases.getById(id);
+    if (
+      payment.paymentMethod === PaymentMethod.EFECTIVO &&
+      !(await cashRegisterService.findOpen())
+    ) {
+      throw new ConflictError('Para pagar en efectivo primero hay que abrir la caja');
+    }
     return supplierMovementService.create({
       supplier: id,
       type: 'pago',
