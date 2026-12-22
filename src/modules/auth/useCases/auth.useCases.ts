@@ -1,8 +1,10 @@
 import { mailer } from '../../../config/mailer.config';
 import bcrypt from 'bcrypt';
-import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
+import { UserRole } from '../../../shared/enums/role.enum';
+import { AppError, BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../../../shared/errors/app.error';
 import { parseAllowedOrigins } from '../../../shared/utils/cors.util';
 import { userService } from '../../user/services/user.service';
+import { ADMIN_CODE_MIN_LENGTH, matchesAdminCode } from '../helpers/adminCode.helpers';
 import {
   buildResetEmail,
   buildResetLink,
@@ -21,6 +23,25 @@ const frontendUrl = () => process.env.FRONTEND_URL || parseAllowedOrigins(proces
 
 export const authUseCases = {
   login: (email: string, password: string) => authService.login(email, password),
+
+  /** Pasa la sesión a administración si el código es el de ADMIN_CODE. */
+  async unlockAdmin(userId: string, candidate: string) {
+    const code = process.env.ADMIN_CODE ?? '';
+    if (code.length < ADMIN_CODE_MIN_LENGTH) {
+      console.error(`Falta ADMIN_CODE o tiene menos de ${ADMIN_CODE_MIN_LENGTH} caracteres`);
+      throw new AppError(503, 'El código de administración no está configurado', 'ADMIN_CODE_MISSING');
+    }
+    // 403 y no 401: el front cierra la sesión con los 401.
+    if (!matchesAdminCode(candidate, code)) {
+      throw new ForbiddenError('Código incorrecto');
+    }
+
+    const user = await userService.findById(userId);
+    if (!user || !user.active) {
+      throw new UnauthorizedError();
+    }
+    return authService.openSession(user, UserRole.ADMIN);
+  },
 
   /**
    * Manda por mail un enlace para cambiar la contraseña. Si el email no existe o el usuario está
@@ -66,11 +87,12 @@ export const authUseCases = {
     await userService.updatePasswordHash(String(reset.user), await bcrypt.hash(password, SALT_ROUNDS));
   },
 
-  async profile(userId: string) {
+  /** Datos del usuario, con el rol de la sesión y no el guardado. */
+  async profile(userId: string, role: UserRole) {
     const user = await userService.findById(userId);
     if (!user) {
       throw new NotFoundError('Usuario no encontrado');
     }
-    return user;
+    return { ...user.toJSON(), role };
   },
 };

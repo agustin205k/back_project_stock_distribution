@@ -5,46 +5,30 @@ import { connectDb } from '../config/connectDb.config';
 import { User } from '../modules/user/models/user.model';
 import { UserRole } from '../shared/enums/role.enum';
 
-interface SeedUser {
-  name: string;
-  email: string;
-  password: string;
-  role: UserRole;
-}
-
-const seedUsers: SeedUser[] = [
-  {
-    name: 'Administración',
-    email: (process.env.ADMIN_EMAIL ?? 'admin@azahares.local').toLowerCase(),
-    password: process.env.ADMIN_PASSWORD ?? 'admin123',
-    role: UserRole.ADMIN,
-  },
-  {
-    name: 'Chofer',
-    email: (process.env.CHOFER_EMAIL ?? 'chofer@azahares.local').toLowerCase(),
-    password: process.env.CHOFER_PASSWORD ?? 'chofer123',
-    role: UserRole.REPARTIDOR,
-  },
-];
-
+/** Deja una sola cuenta activa. Las demás se desactivan, no se borran: el historial las usa. */
 async function seed() {
+  const email = process.env.APP_EMAIL?.trim().toLowerCase();
+  const password = process.env.APP_PASSWORD;
+  if (!email || !password || password.length < 6) {
+    throw new Error('Definí APP_EMAIL y APP_PASSWORD (mínimo 6 caracteres) en el .env');
+  }
+
   await connectDb();
 
-  for (const user of seedUsers) {
-    const passwordHash = await bcrypt.hash(user.password, 10);
-    await User.findOneAndUpdate(
-      { email: user.email },
-      {
-        name: user.name,
-        email: user.email,
-        passwordHash,
-        role: user.role,
-        active: true,
-      },
-      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
-    );
-    console.log(`Usuario listo: ${user.email} (${user.role})`);
-  }
+  const passwordHash = await bcrypt.hash(password, 10);
+  await User.findOneAndUpdate(
+    { email },
+    // Rol de reparto: administración se abre con ADMIN_CODE.
+    { name: 'Azahares', email, passwordHash, role: UserRole.REPARTIDOR, active: true },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+  );
+  console.log(`Usuario listo: ${email}`);
+
+  const { modifiedCount } = await User.updateMany(
+    { email: { $ne: email }, active: true },
+    { active: false },
+  );
+  console.log(`Otras cuentas desactivadas: ${modifiedCount}`);
 
   await mongoose.disconnect();
   console.log('Seed completado');

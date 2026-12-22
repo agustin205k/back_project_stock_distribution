@@ -12,12 +12,21 @@ export interface CreateUserInput {
   role: UserRole;
 }
 
+/** La app usa una sola cuenta: no puede haber dos activas. */
+async function assertSingleAccount(exceptId?: string) {
+  if (await userService.findActive(exceptId)) {
+    throw new ConflictError('Ya hay un usuario activo: la app usa una sola cuenta');
+  }
+}
+
 export const userUseCases = {
   async create(input: CreateUserInput) {
     const existing = await userService.findByEmail(input.email);
     if (existing) {
       throw new ConflictError('Ya existe un usuario con ese email');
     }
+
+    await assertSingleAccount();
 
     const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
     return userService.create({
@@ -49,6 +58,10 @@ export const userUseCases = {
       if (existing) {
         throw new ConflictError('Ya existe un usuario con ese email');
       }
+    }
+
+    if (data.active === true && !user.active) {
+      await assertSingleAccount(id);
     }
 
     const { password, ...rest } = data;

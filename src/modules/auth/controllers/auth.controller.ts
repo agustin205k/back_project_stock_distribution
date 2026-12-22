@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { UserRole } from '../../../shared/enums/role.enum';
 import { UnauthorizedError } from '../../../shared/errors/app.error';
 import { authUseCases } from '../useCases/auth.useCases';
 
@@ -7,6 +8,13 @@ export const authController = {
     const { email, password } = req.body as { email: string; password: string };
     const result = await authUseCases.login(email, password);
     res.json(result);
+  },
+
+  unlockAdmin: async (req: Request, res: Response) => {
+    if (!req.user) {
+      throw new UnauthorizedError();
+    }
+    res.json(await authUseCases.unlockAdmin(req.user.id, String(req.body.code)));
   },
 
   forgotPassword: async (req: Request, res: Response) => {
@@ -25,7 +33,7 @@ export const authController = {
     if (!req.user) {
       throw new UnauthorizedError();
     }
-    const user = await authUseCases.profile(req.user.id);
+    const user = await authUseCases.profile(req.user.id, req.user.role as UserRole);
     res.json(user);
   },
 };

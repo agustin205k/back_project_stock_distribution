@@ -24,6 +24,23 @@ authRouter.post(
   authController.login,
 );
 
+// El código es corto y fijo: 5 intentos por IP cada 15 minutos.
+const adminCodeLimit = rateLimit({
+  name: 'admin-code',
+  limit: 5,
+  windowMs: 15 * 60_000,
+  message: 'Demasiados intentos con el código. Esperá unos minutos y volvé a probar.',
+});
+
+authRouter.post(
+  '/admin',
+  authenticate,
+  adminCodeLimit,
+  body('code').isString().isLength({ min: 1, max: 100 }).withMessage('El código es obligatorio'),
+  validate,
+  authController.unlockAdmin,
+);
+
 // Cada pedido manda un mail: 5 por IP cada 15 minutos.
 const forgotPasswordLimit = rateLimit({
   name: 'forgot-password',

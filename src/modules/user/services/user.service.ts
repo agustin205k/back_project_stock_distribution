@@ -21,6 +21,9 @@ export const userService = {
   findByEmailWithPassword: (email: string) =>
     User.findOne({ email: email.toLowerCase() }).select('+passwordHash'),
   findById: (id: string) => User.findById(id),
+  /** Otro usuario activo, sin contar `exceptId`. */
+  findActive: (exceptId?: string) =>
+    User.findOne({ active: true, ...(exceptId ? { _id: { $ne: exceptId } } : {}) }),
   list: () => User.find().sort({ createdAt: -1 }),
   update: (id: string, data: UpdateUserData) =>
     User.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }),

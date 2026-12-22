@@ -60,7 +60,7 @@ panel, y si ahí quedó algo como `N/A` falla con `No entrypoint found in output
 4. Crear los usuarios iniciales contra la base de producción, desde tu máquina:
 
    ```bash
-   MONGO_URI="<uri de producción>" ADMIN_EMAIL=... ADMIN_PASSWORD=... pnpm seed
+   MONGO_URI="<uri de producción>" APP_EMAIL=... APP_PASSWORD=... pnpm seed
    ```
 
    Usá contraseñas reales: las del `.env.example` son solo para desarrollo.
