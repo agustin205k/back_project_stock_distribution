@@ -1,102 +1,59 @@
-import {
-  UserModel,
-  type User,
-  type UserDocument,
-} from "../models/user.model";
+import { UserModel, type UserDocument } from "../models/user.model";
 
 const usersServices = {
-  create: async (user: User): Promise<UserDocument> => {
-    return await UserModel.create(user);
-  },
-
-  findByEmail: async (email: string): Promise<UserDocument | null> => {
+  // La cuenta de la app es una sola: la que tiene rol admin. Las cuentas de
+  // empleado que hayan quedado en la base conservan su historial, pero ya
+  // no pueden iniciar sesión.
+  findAccountByEmail: async (email: string): Promise<UserDocument | null> => {
     return await UserModel.findOne({
       email: email.toLowerCase(),
+      role: "admin",
     }).select("+password");
   },
 
-  findById: async (id: string): Promise<UserDocument | null> => {
-    return await UserModel.findById(id);
-  },
-
-  findAdmins: async (): Promise<UserDocument[]> => {
-    return await UserModel.find({
-      role: "admin",
-    });
-  },
-  findEmpleados: async (): Promise<UserDocument[]> => {
-    return await UserModel.find({
-      role: "employee",
-    });
-  },
-
-  updateAdmin: async (
+  /**
+   * Suma un intento de código de administrador. Devuelve null si la cuenta
+   * no puede intentar: agotó los intentos o ya no está activa. El intento
+   * se cuenta antes de comparar el código y en una sola operación, para que
+   * no se pueda pasar el límite mandando muchos a la vez.
+   */
+  addAdminCodeAttempt: async (
     id: string,
-    data: Partial<Pick<User, "name" | "email">>,
+    maxAttempts: number,
+    windowMs: number,
   ): Promise<UserDocument | null> => {
+    const now = new Date();
+
+    await UserModel.updateOne(
+      {
+        _id: id,
+        $or: [
+          { adminCodeWindowEndsAt: null },
+          { adminCodeWindowEndsAt: { $lte: now } },
+        ],
+      },
+      {
+        adminCodeAttempts: 0,
+        adminCodeWindowEndsAt: new Date(now.getTime() + windowMs),
+      },
+    );
+
     return await UserModel.findOneAndUpdate(
       {
         _id: id,
         role: "admin",
+        active: true,
+        adminCodeAttempts: { $lt: maxAttempts },
       },
-      data,
-      {
-        new: true,
-        runValidators: true,
-      },
-    );
-  },
-  updateEmployee: async (
-    id: string,
-    data: Partial<Pick<User, "name" | "email">>,
-  ): Promise<UserDocument | null> => {
-    return await UserModel.findOneAndUpdate(
-      {
-        _id: id,
-        role: "employee",
-      },
-      data,
-      {
-        new: true,
-        runValidators: true,
-      },
+      { $inc: { adminCodeAttempts: 1 } },
+      { returnDocument: "after" },
     );
   },
 
-  changeAdminStatus: async (
-    id: string,
-    active: boolean,
-  ): Promise<UserDocument | null> => {
-    return await UserModel.findOneAndUpdate(
-      {
-        _id: id,
-        role: "admin",
-      },
-      {
-        active,
-      },
-      {
-        new: true,
-        runValidators: true,
-      },
-    );
-  },
-  changeEmployeeStatus: async (
-    id: string,
-    active: boolean,
-  ): Promise<UserDocument | null> => {
-    return await UserModel.findOneAndUpdate(
-      {
-        _id: id,
-        role: "employee",
-      },
-      {
-        active,
-      },
-      {
-        new: true,
-        runValidators: true,
-      },
+  clearAdminCodeAttempts: async (id: string): Promise<void> => {
+    await UserModel.updateOne(
+      { _id: id },
+      { adminCodeAttempts: 0, adminCodeWindowEndsAt: null },
     );
   },
 };
