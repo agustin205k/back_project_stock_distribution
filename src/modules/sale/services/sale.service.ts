@@ -73,13 +73,14 @@ const saleService = {
     return result?.total ?? 0;
   },
 
-  // Actualizar una visita o venta.
-  update: async (
+  // Actualizar una visita sin compra. Devuelve null si otro dispositivo ya
+  // registró la compra: nunca se pisa una venta cerrada.
+  updatePending: async (
     id: string,
     data: Partial<Sale>,
   ): Promise<SaleDocument | null> => {
-    return await SaleModel.findByIdAndUpdate(id, data, {
-      new: true,
+    return await SaleModel.findOneAndUpdate({ _id: id, status: { $ne: "compro" } }, { $set: data }, {
+      returnDocument: "after",
       runValidators: true,
     });
   },

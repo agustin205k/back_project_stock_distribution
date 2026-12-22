@@ -121,6 +121,29 @@ function normalizeRequestId(value: unknown): string | undefined {
   return clean;
 }
 
+// Un reenvío trae los mismos datos. Los precios no se comparan: pueden haber
+// cambiado entre un envío y otro sin que la venta sea distinta.
+function isSameRequest(sale: Sale, data: CreateSaleData): boolean {
+  const productsOf = (items: { productId: unknown; quantity: number }[]) =>
+    items
+      .map((item) => `${String(item?.productId)}:${item?.quantity}`)
+      .sort()
+      .join();
+
+  const sameInitialPayment =
+    sale.paymentMethod !== "fiado" ||
+    sale.initialPayment === (data.initialPayment ?? 0);
+
+  return (
+    String(sale.clientId) === data.clientId &&
+    sale.date === data.date &&
+    sale.status === data.status &&
+    (data.status !== "compro" || sale.paymentMethod === data.paymentMethod) &&
+    sameInitialPayment &&
+    productsOf(sale.products) === productsOf(data.products)
+  );
+}
+
 function isDuplicateError(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -259,6 +282,10 @@ const saleUseCases = {
           throw new Error("SOLICITUD-ID-INVALIDO");
         }
 
+        if (!isSameRequest(previousSale, data)) {
+          throw new Error("SOLICITUD-ID-CONFLICTO");
+        }
+
         return previousSale;
       }
     }
@@ -311,6 +338,10 @@ const saleUseCases = {
         const previousSale = await saleService.findBySolicitudId(requestId);
 
         if (previousSale) {
+          if (!isSameRequest(previousSale, data)) {
+            throw new Error("SOLICITUD-ID-CONFLICTO");
+          }
+
           return previousSale;
         }
       }
@@ -371,13 +402,13 @@ const saleUseCases = {
       updateData.paymentMethod = data.paymentMethod;
     }
 
-    const updatedSale = await saleService.update(
+    const updatedSale = await saleService.updatePending(
       id,
       updateData,
     );
 
     if (!updatedSale) {
-      throw new Error("VENTA-NOT-FOUND");
+      throw new Error("VENTA-COMPRO-NO-EDITABLE");
     }
 
     return updatedSale;

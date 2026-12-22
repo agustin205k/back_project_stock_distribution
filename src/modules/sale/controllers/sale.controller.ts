@@ -72,6 +72,11 @@ const saleErrors: Record<string, { status: number; message: string }> = {
     status: 400,
     message: "La clave de idempotencia no es válida",
   },
+  "SOLICITUD-ID-CONFLICTO": {
+    status: 409,
+    message:
+      "Esta venta ya se había guardado con otros datos. Revisá el historial del cliente antes de cargarla de nuevo.",
+  },
   "VISITA-PENDIENTE-DE-ACTUALIZAR": {
     status: 409,
     message:
