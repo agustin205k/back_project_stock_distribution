@@ -7,7 +7,6 @@ export interface ExpenseData {
   description: string;
   amountCents: number;
   paymentMethod: PaymentMethod.EFECTIVO | PaymentMethod.TRANSFERENCIA;
-  delivery?: string;
   recordedBy: string;
 }
 

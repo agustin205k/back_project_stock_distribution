@@ -1,41 +1,175 @@
-import { Schema, model, type Types } from 'mongoose';
-import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
-import type { OrderItem } from './order.model';
+import { model, Schema, Types, type HydratedDocument } from "mongoose";
 
-export interface ISale {
-  client: Types.ObjectId;
-  items: OrderItem[];
-  total: number;
-  paid: number;
-  paymentMethod: PaymentMethod;
-  note?: string;
-  createdBy?: Types.ObjectId;
+type Day =
+  | "Lunes"
+  | "Martes"
+  | "Miércoles"
+  | "Jueves"
+  | "Viernes"
+  | "Sábado"
+  | "Domingo";
+
+type VisitType = "Habitual" | "Especial";
+
+type VisitStatus = "compro" | "no-compro" | "no-domicilio" | "repasar";
+
+type PaymentMethod = "efectivo" | "transferencia" | "fiado";
+
+interface SoldProduct {
+  productId: Types.ObjectId;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  subtotal: number;
 }
 
-const saleItemSchema = new Schema<OrderItem>(
+interface Sale {
+  clientId: Types.ObjectId;
+  employeeId: Types.ObjectId;
+  date: string;
+  day: Day;
+  type: VisitType;
+  deliverySignature: string;
+  status: VisitStatus;
+  products: SoldProduct[];
+  total: number;
+  paymentMethod?: PaymentMethod;
+  initialPayment: number;
+  debtReference?: string;
+  requestId?: string;
+}
+
+const soldProductSchema = new Schema<SoldProduct>(
   {
-    product: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
-    quantity: { type: Number, required: true, min: 1 },
-    price: { type: Number, required: true, min: 0 },
+    productId: {
+      type: Schema.Types.ObjectId,
+      ref: "Product",
+      required: true,
+    },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    quantity: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: Number.isInteger,
+    },
+    unitPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    subtotal: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
   },
   { _id: false },
 );
 
-const saleSchema = new Schema<ISale>(
+const saleSchema = new Schema<Sale>(
   {
-    client: { type: Schema.Types.ObjectId, ref: 'Client', required: true },
-    items: { type: [saleItemSchema], default: [] },
-    total: { type: Number, required: true, min: 0 },
-    paid: { type: Number, default: 0, min: 0 },
+    clientId: {
+      type: Schema.Types.ObjectId,
+      ref: "Client",
+      required: true,
+    },
+    employeeId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    date: {
+      type: String,
+      required: true,
+    },
+    day: {
+      type: String,
+      enum: [
+        "Lunes",
+        "Martes",
+        "Miércoles",
+        "Jueves",
+        "Viernes",
+        "Sábado",
+        "Domingo",
+      ],
+      required: true,
+    },
+    type: {
+      type: String,
+      enum: ["Habitual", "Especial"],
+      required: true,
+    },
+    deliverySignature: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 1,
+    },
+    status: {
+      type: String,
+      enum: ["compro", "no-compro", "no-domicilio", "repasar"],
+      required: true,
+    },
+    products: {
+      type: [soldProductSchema],
+      default: [],
+    },
+    total: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
     paymentMethod: {
       type: String,
-      enum: Object.values(PaymentMethod),
-      default: PaymentMethod.EFECTIVO,
+      enum: ["efectivo", "transferencia", "fiado"],
     },
-    note: { type: String, trim: true },
-    createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    initialPayment: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    debtReference: {
+      type: String,
+    },
+    // Clave de idempotencia: el frontend la genera por intento de guardado.
+    // Si se reenvía la misma solicitud, se devuelve la venta ya creada.
+    requestId: {
+      type: String,
+      trim: true,
+      minlength: 1,
+      maxlength: 100,
+    },
   },
   { timestamps: true },
 );
 
-export const Sale = model<ISale>('Sale', saleSchema);
+// Un cliente puede tener más de una visita en el mismo reparto
+// (corrección de una visita pendiente o una compra adicional).
+// La unicidad ya no la garantiza el índice: la controla el caso de uso.
+saleSchema.index({ clientId: 1, date: 1, deliverySignature: 1 });
+
+// Evita que el mismo intento de guardado cree dos ventas.
+saleSchema.index({ requestId: 1 }, { unique: true, sparse: true });
+
+type SaleDocument = HydratedDocument<Sale>;
+
+const SaleModel = model<Sale>("Sale", saleSchema);
+
+export type {
+  Sale,
+  SaleDocument,
+  SoldProduct,
+  Day,
+  VisitType,
+  VisitStatus,
+  PaymentMethod,
+};
+
+export { SaleModel };

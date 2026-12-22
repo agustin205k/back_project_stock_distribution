@@ -16,15 +16,11 @@ export const expenseUseCases = {
   },
 
   /** Lo que se paga en efectivo sale de la caja, así que tiene que estar abierta. */
-  async create(data: Omit<ExpenseData, 'delivery'>) {
-    const register = await cashRegisterService.findOpen();
-    if (data.paymentMethod === PaymentMethod.EFECTIVO && !register) {
+  async create(data: ExpenseData) {
+    if (data.paymentMethod === PaymentMethod.EFECTIVO && !(await cashRegisterService.findOpen())) {
       throw new ConflictError('Para pagar en efectivo primero hay que abrir la caja');
     }
-    return expenseService.create({
-      ...data,
-      delivery: register ? String(register.delivery) : undefined,
-    });
+    return expenseService.create(data);
   },
 
   /** Un gasto no se borra: se anula y queda quién y cuándo. */

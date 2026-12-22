@@ -1,8 +1,5 @@
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app.error';
-import { transactionRunner } from '../../../shared/utils/transaction.util';
-import { inventoryService, supplyService } from '../../inventory/services/inventory.service';
-import { containerService } from '../../product/services/container.service';
-import { productService } from '../../product/services/product.service';
+import { productsServices } from '../../product/services/product.service';
 import {
   hasRepeatedArticles,
   itemSubtotalCents,
@@ -20,17 +17,9 @@ export interface CreatePurchaseInput {
   notes?: string;
 }
 
-/** Suma lo comprado al stock que corresponde. Devuelve null si el artículo no existe. */
-function addStock({ articleType, article, quantity }: PurchaseItemInput) {
-  switch (articleType) {
-    case 'product':
-      return productService.addStock(article, quantity);
-    case 'container':
-      // Los envases se compran vacíos; pasan a llenos con el llenado.
-      return containerService.moveStock(article, { emptyStock: quantity });
-    case 'supply':
-      return supplyService.adjustStock(article, quantity);
-  }
+/** Busca el producto comprado. Devuelve null si el artículo no existe. */
+function findArticle({ article }: PurchaseItemInput) {
+  return productsServices.getById(article);
 }
 
 export const purchaseUseCases = {
@@ -45,8 +34,7 @@ export const purchaseUseCases = {
   },
 
   /**
-   * Registra la compra, suma cada artículo al stock con su movimiento de inventario
-   * y carga el total en la cuenta corriente del proveedor. Todo junto o nada.
+   * Registra la compra y carga el total en la cuenta corriente del proveedor. Todo junto o nada.
    */
   async create({ supplier: supplierId, items, notes }: CreatePurchaseInput, recordedBy: string) {
     if (hasRepeatedArticles(items)) {
@@ -57,12 +45,12 @@ export const purchaseUseCases = {
       throw new BadRequestError('El proveedor está inactivo');
     }
 
-    return transactionRunner.run(async () => {
+    return purchaseService.inTransaction(async () => {
       // En serie: MongoDB no admite operaciones en paralelo dentro de una transacción.
       const purchased: PurchaseItem[] = [];
       for (const { articleType, article, quantity, unitCostCents } of items) {
         const item = { articleType, article, quantity, unitCostCents };
-        const updated = await addStock(item);
+        const updated = await findArticle(item);
         if (!updated) {
           throw new NotFoundError('Uno de los artículos de la compra no existe');
         }
@@ -77,18 +65,6 @@ export const purchaseUseCases = {
         notes,
         recordedBy,
       });
-
-      await inventoryService.createMany(
-        purchased.map((item) => ({
-          type: 'ingreso' as const,
-          articleType: item.articleType,
-          article: item.article,
-          stock: item.articleType === 'container' ? ('vacio' as const) : undefined,
-          quantity: item.quantity,
-          reason: `Compra a ${supplier.name}`,
-          createdBy: recordedBy,
-        })),
-      );
 
       await supplierMovementService.create({
         supplier: supplierId,

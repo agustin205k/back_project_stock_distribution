@@ -1,66 +1,59 @@
-import { Schema, model, type Types } from 'mongoose';
-import { ProductCategory } from '../../../shared/enums/productCategory.enum';
 
-export interface IPriceChange {
-  price: number;
-  previousPrice: number | null;
-  changedAt: Date;
-  changedBy?: Types.ObjectId | string | null;
-}
+import { model, Schema, type HydratedDocument } from "mongoose";
+import { ProductAsset } from "../../../shared/enums/productAsset.enum";
 
-export interface IProductImage {
-  url: string;
-  publicId: string;
-}
-
-export interface IProduct {
+interface Product {
   name: string;
-  category: ProductCategory;
   price: number;
-  cost: number;
-  stock: number;
-  minStock: number;
-  container?: Types.ObjectId | null;
-  visibleInStore: boolean;
   active: boolean;
-  image?: IProductImage | null;
-  priceHistory: IPriceChange[];
+  // Asset SVG que representa al producto en el front. Si no tiene, el
+  // front lo deduce del nombre.
+  asset?: ProductAsset;
+  imageUrl?: string;
+  imagePublicId?: string;
 }
 
-const priceChangeSchema = new Schema<IPriceChange>(
+const productSchema = new Schema<Product>(
   {
-    price: { type: Number, required: true, min: 0 },
-    previousPrice: { type: Number, default: null },
-    changedAt: { type: Date, default: Date.now },
-    changedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    price: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    active: {
+      type: Boolean,
+      required: true,
+      default: true,
+    },
+    asset: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: 20,
+      enum: Object.values(ProductAsset),
+    },
+    imageUrl: {
+      type: String,
+      trim: true,
+    },
+    imagePublicId: {
+      type: String,
+      trim: true,
+    },
   },
-  { _id: false },
+  {
+    timestamps: true,
+  },
 );
 
-const productImageSchema = new Schema<IProductImage>(
-  {
-    url: { type: String, required: true },
-    publicId: { type: String, required: true },
-  },
-  { _id: false },
-);
+type ProductDocument = HydratedDocument<Product>;
 
-const productSchema = new Schema<IProduct>(
-  {
-    name: { type: String, required: true, trim: true },
-    category: { type: String, enum: Object.values(ProductCategory), default: ProductCategory.OTRO },
-    price: { type: Number, required: true, min: 0 },
-    cost: { type: Number, default: 0, min: 0 },
-    stock: { type: Number, default: 0, min: 0 },
-    minStock: { type: Number, default: 0, min: 0 },
-    container: { type: Schema.Types.ObjectId, ref: 'Container', default: null },
-    visibleInStore: { type: Boolean, default: true },
-    active: { type: Boolean, default: true },
-    // Imagen en Cloudinary. Solo la cambian los casos de uso, nunca el body directo.
-    image: { type: productImageSchema, default: null },
-    priceHistory: { type: [priceChangeSchema], default: [] },
-  },
-  { timestamps: true },
-);
+const ProductModel = model<Product>("Product", productSchema);
 
-export const Product = model<IProduct>('Product', productSchema);
+export type { Product, ProductDocument };
+export { ProductModel };
