@@ -1,37 +1,50 @@
-import bcrypt from 'bcrypt';
-import { Schema, model, type Document } from 'mongoose';
-import { UserRole } from '../../../shared/enums/role.enum';
 
-export interface IUser extends Document {
+import { model, Schema, type HydratedDocument } from "mongoose";
+
+type Role = "admin" | "employee";
+
+interface User {
   name: string;
   email: string;
-  passwordHash: string;
-  role: UserRole;
+  password: string;
+  role: Role;
   active: boolean;
-  comparePassword(candidate: string): Promise<boolean>;
+  // Intentos de código de administrador y hasta cuándo se cuentan.
+  adminCodeAttempts: number;
+  adminCodeWindowEndsAt?: Date | null;
 }
 
-const userSchema = new Schema<IUser>(
+const userSchema = new Schema<User>(
   {
     name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    passwordHash: { type: String, required: true, select: false },
-    role: { type: String, enum: Object.values(UserRole), default: UserRole.REPARTIDOR },
-    active: { type: Boolean, default: true },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      lowercase: true,
+    },
+    password: { type: String, required: true, select: false },
+    role: {
+      type: String,
+      enum: ["admin", "employee"],
+      required: true,
+      default: "employee",
+    },
+    active: {
+      type: Boolean,
+      required: true,
+      default: true,
+    },
+    adminCodeAttempts: { type: Number, default: 0 },
+    adminCodeWindowEndsAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
-userSchema.methods.comparePassword = function (candidate: string) {
-  return bcrypt.compare(candidate, this.passwordHash);
-};
+type UserDocument = HydratedDocument<User>;
 
-userSchema.set('toJSON', {
-  virtuals: true,
-  transform: (_doc, ret) => {
-    delete (ret as unknown as Record<string, unknown>).passwordHash;
-    return ret;
-  },
-});
+const UserModel = model<User>("User", userSchema);
 
-export const User = model<IUser>('User', userSchema);
+export type { User, UserDocument, Role };
+export { UserModel };

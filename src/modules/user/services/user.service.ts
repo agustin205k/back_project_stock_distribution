@@ -1,31 +1,61 @@
-import type { UserRole } from '../../../shared/enums/role.enum';
-import { User } from '../models/user.model';
+import { UserModel, type UserDocument } from "../models/user.model";
 
-export interface CreateUserData {
-  name: string;
-  email: string;
-  passwordHash: string;
-  role: UserRole;
-}
+const usersServices = {
+  // La cuenta de la app es una sola: la que tiene rol admin. Las cuentas de
+  // empleado que hayan quedado en la base conservan su historial, pero ya
+  // no pueden iniciar sesión.
+  findAccountByEmail: async (email: string): Promise<UserDocument | null> => {
+    return await UserModel.findOne({
+      email: email.trim().toLowerCase(),
+      role: "admin",
+    }).select("+password");
+  },
 
-export interface UpdateUserData {
-  name?: string;
-  email?: string;
-  role?: UserRole;
-  active?: boolean;
-}
+  /**
+   * Suma un intento de código de administrador. Devuelve null si la cuenta
+   * no puede intentar: agotó los intentos o ya no está activa. El intento
+   * se cuenta antes de comparar el código y en una sola operación, para que
+   * no se pueda pasar el límite mandando muchos a la vez.
+   */
+  addAdminCodeAttempt: async (
+    id: string,
+    maxAttempts: number,
+    windowMs: number,
+  ): Promise<UserDocument | null> => {
+    const now = new Date();
 
-export const userService = {
-  create: (data: CreateUserData) => User.create(data),
-  findByEmail: (email: string) => User.findOne({ email: email.toLowerCase() }),
-  findByEmailWithPassword: (email: string) =>
-    User.findOne({ email: email.toLowerCase() }).select('+passwordHash'),
-  findById: (id: string) => User.findById(id),
-  list: () => User.find().sort({ createdAt: -1 }),
-  update: (id: string, data: UpdateUserData) =>
-    User.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true }),
-  updatePasswordHash: (id: string, passwordHash: string) =>
-    User.findByIdAndUpdate(id, { passwordHash }, { returnDocument: 'after' }),
-  deactivate: (id: string) =>
-    User.findByIdAndUpdate(id, { active: false }, { returnDocument: 'after' }),
+    await UserModel.updateOne(
+      {
+        _id: id,
+        $or: [
+          { adminCodeWindowEndsAt: null },
+          { adminCodeWindowEndsAt: { $lte: now } },
+        ],
+      },
+      {
+        adminCodeAttempts: 0,
+        adminCodeWindowEndsAt: new Date(now.getTime() + windowMs),
+      },
+    );
+
+    return await UserModel.findOneAndUpdate(
+      {
+        _id: id,
+        role: "admin",
+        active: true,
+        adminCodeAttempts: { $lt: maxAttempts },
+      },
+      { $inc: { adminCodeAttempts: 1 } },
+      { returnDocument: "after" },
+    );
+  },
+
+  clearAdminCodeAttempts: async (id: string): Promise<void> => {
+    await UserModel.updateOne(
+      { _id: id },
+      { adminCodeAttempts: 0, adminCodeWindowEndsAt: null },
+    );
+  },
 };
+
+export { usersServices };

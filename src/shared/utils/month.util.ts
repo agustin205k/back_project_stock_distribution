@@ -1,4 +1,4 @@
-import { ARGENTINA_OFFSET_MS } from './day.util';
+const ARGENTINA_OFFSET_MS = 3 * 60 * 60 * 1000;
 
 export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 

@@ -9,12 +9,7 @@
     "build": "tsc",
     "start": "node dist/main.js",
     "seed": "tsx src/scripts/seedUsers.script.ts",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
-    "backup": "tsx src/scripts/backup.script.ts",
-    "restore": "tsx src/scripts/restore.script.ts",
-    "cloudinary:check": "tsx src/scripts/checkCloudinary.script.ts",
-    "images:cleanup": "tsx src/scripts/cleanupImages.script.ts",
-    "municipalities:backfill": "tsx src/scripts/backfillMunicipalities.script.ts"
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "keywords": [],
   "author": "",
@@ -28,8 +23,7 @@
     "express-validator": "^7.3.2",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.1",
-    "multer": "^2.5.0",
-    "nodemailer": "^10.6.8"
+    "multer": "^2.5.0"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
@@ -38,7 +32,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.11",
-    "@types/nodemailer": "^8.0.2",
     "tsx": "^4.23.15",
     "typescript": "5.7.3"
   },

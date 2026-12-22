@@ -1,7 +1,7 @@
 import { Schema, model, type InferSchemaType, Types } from 'mongoose';
 
-/** Lo que se compra: producto terminado o envase vacío. */
-export const PURCHASE_ARTICLE_TYPES = ['product', 'container'] as const;
+/** Lo que se compra: producto terminado, envase vacío o insumo (agua / gas). */
+export const PURCHASE_ARTICLE_TYPES = ['product', 'container', 'supply'] as const;
 export type PurchaseArticleType = (typeof PURCHASE_ARTICLE_TYPES)[number];
 
 const purchaseItemSchema = new Schema(

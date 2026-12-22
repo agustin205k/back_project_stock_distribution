@@ -1,39 +1,30 @@
-import { Router } from 'express';
-import { body } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
-import { validate } from '../../../middleware/validator.middleware';
-import { UserRole } from '../../../shared/enums/role.enum';
-import { userController } from '../controllers/user.controller';
+import { Router } from "express";
+
+import { userController } from "../controllers/user.controller";
+import { authMiddleware } from "../../../middleware/auth.middleware";
+import { rateLimit } from "../../../middleware/rateLimit.middleware";
 
 const userRouter = Router();
 
-userRouter.use(authenticate, authorize(UserRole.ADMIN));
+const loginLimit = rateLimit({
+  name: "login",
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+  message: "Demasiados intentos de ingreso. Probá de nuevo en unos minutos.",
+});
 
-userRouter.get('/', userController.list);
-userRouter.get('/:id', userController.get);
+// Inicio de sesión
+userRouter.post("/login", loginLimit, userController.login);
 
-userRouter.post(
-  '/',
-  body('name').isString().trim().notEmpty().withMessage('El nombre es obligatorio'),
-  body('email').isEmail().withMessage('Email inválido'),
-  body('password').isLength({ min: 6 }).withMessage('La contraseña debe tener al menos 6 caracteres'),
-  body('role').isIn(Object.values(UserRole)).withMessage('Rol inválido'),
-  validate,
-  userController.create,
-);
+// Entrar a la administración con el código de seguridad
+userRouter.post("/admin-access", authMiddleware, userController.enterAdmin);
 
-userRouter.patch(
-  '/:id',
-  body('name').optional().isString().trim().notEmpty(),
-  body('email').optional().isEmail().withMessage('Email inválido'),
-  body('password').optional().isLength({ min: 6 }),
-  body('role').optional().isIn(Object.values(UserRole)),
-  body('active').optional().isBoolean(),
-  validate,
-  userController.update,
-);
-
-userRouter.delete('/:id', userController.remove);
+// Datos de la sesión actual
+userRouter.get("/profile", authMiddleware, (req, res) => {
+  res.status(200).json({
+    message: "Acceso autorizado",
+    user: res.locals.user,
+  });
+});
 
 export { userRouter };

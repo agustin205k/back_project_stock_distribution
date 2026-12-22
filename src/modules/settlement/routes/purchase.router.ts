@@ -1,15 +1,14 @@
 import { Router } from 'express';
 import { body, param, query } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
+import { roleMiddleware } from '../../../middleware/role.middleware';
+import { authMiddleware } from '../../../middleware/auth.middleware';
 import { validate } from '../../../middleware/validator.middleware';
-import { UserRole } from '../../../shared/enums/role.enum';
 import { purchaseController } from '../controllers/purchase.controller';
 import { PURCHASE_ARTICLE_TYPES } from '../models/purchase.model';
 
 const purchaseRouter = Router();
 
-purchaseRouter.use(authenticate, authorize(UserRole.ADMIN));
+purchaseRouter.use(authMiddleware, roleMiddleware('admin'));
 
 purchaseRouter.get(
   '/',
@@ -34,9 +33,15 @@ purchaseRouter.post(
   body('items.*.articleType').isIn(PURCHASE_ARTICLE_TYPES).withMessage('Tipo de artículo inválido'),
   body('items.*.article').isString().bail().isMongoId().withMessage('Artículo inválido'),
   body('items.*.quantity')
-    .isInt({ min: 1, max: 1_000_000 })
-    .withMessage('La cantidad debe ser un entero mayor a 0')
-    .toInt(),
+    .isFloat({ gt: 0, max: 1_000_000 })
+    .withMessage('La cantidad debe ser mayor a 0')
+    .bail()
+    .toFloat()
+    .custom((quantity, { req, pathValues }) => {
+      const item = req.body.items[Number(pathValues?.[0])];
+      return item?.articleType === 'supply' || Number.isInteger(quantity);
+    })
+    .withMessage('La cantidad de productos y envases debe ser un entero'),
   body('items.*.unitCostCents')
     .isInt({ min: 1, max: 10_000_000_000 })
     .withMessage('El costo debe ser un entero en centavos mayor a 0')

@@ -27,7 +27,7 @@ export const supplierController = {
         await supplierAccountUseCases.registerPayment(
           String(req.params.id),
           { amountCents, paymentMethod, notes },
-          req.user!.id,
+          res.locals.user.id,
         ),
       );
   },

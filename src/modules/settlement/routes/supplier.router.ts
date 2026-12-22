@@ -1,15 +1,14 @@
 import { Router } from 'express';
 import { body, param } from 'express-validator';
-import { authorize } from '../../../middleware/authorize.middleware';
-import { authenticate } from '../../../middleware/jwt.middleware';
+import { roleMiddleware } from '../../../middleware/role.middleware';
+import { authMiddleware } from '../../../middleware/auth.middleware';
 import { validate } from '../../../middleware/validator.middleware';
 import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
-import { UserRole } from '../../../shared/enums/role.enum';
 import { supplierController } from '../controllers/supplier.controller';
 
 const supplierRouter = Router();
 
-supplierRouter.use(authenticate, authorize(UserRole.ADMIN));
+supplierRouter.use(authMiddleware, roleMiddleware('admin'));
 
 const idParam = param('id').isMongoId().withMessage('Id inválido');
 
