@@ -38,12 +38,23 @@ test('el pedido de la tienda guarda los datos del cliente y el precio de la base
 test('la tienda muestra solo los datos públicos del producto', async () => {
   stub(productsServices, 'listActive', [
     { _id: 'p', name: 'Soda', price: 900, active: true, imagePublicId: 'interno' },
+    { _id: 'd', name: 'Dispenser', price: 0, active: true },
   ]);
-  assert.deepEqual(Object.keys((await storeUseCases.listProducts())[0]!), [
+  const products = await storeUseCases.listProducts();
+  assert.equal(products.length, 1);
+  assert.deepEqual(Object.keys(products[0]!), [
     '_id',
     'name',
     'price',
     'asset',
     'imageUrl',
   ]);
+});
+
+test('no se puede pedir un producto sin precio', async () => {
+  stub(productsServices, 'getById', { _id: 'd', name: 'Dispenser', price: 0, active: true });
+  const create = stub(orderService, 'create', {});
+
+  await assert.rejects(storeUseCases.createOrder(input), /no está disponible/);
+  assert.equal(create.mock.callCount(), 0);
 });
