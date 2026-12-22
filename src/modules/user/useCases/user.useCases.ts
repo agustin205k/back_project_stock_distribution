@@ -8,6 +8,10 @@ import { usersServices } from "../services/user.service";
 export const MAX_CODE_ATTEMPTS = 5;
 export const CODE_WINDOW_MS = 15 * 60 * 1000;
 
+// El administrador habilita el celular una sola vez y el repartidor no vuelve a
+// ingresar. Para cerrar todos los celulares a la vez se cambia JWT_KEY.
+const SESSION_DURATION = { employee: "365d", admin: "8h" } as const;
+
 type Session = {
   token: string;
   user: { id: string; name: string; email: string; role: Role };
@@ -25,7 +29,9 @@ function createSession(user: UserDocument, role: Role): Session {
   const id = user._id.toString();
 
   return {
-    token: jwt.sign({ id, role }, jwtKey, { expiresIn: "8h" }),
+    token: jwt.sign({ id, role }, jwtKey, {
+      expiresIn: SESSION_DURATION[role],
+    }),
     user: { id, name: user.name, email: user.email, role },
   };
 }

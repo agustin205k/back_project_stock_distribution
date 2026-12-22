@@ -3,6 +3,7 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import type { AddressInfo } from "node:net";
 import bcrypt from "bcrypt";
 import express from "express";
+import jwt from "jsonwebtoken";
 
 import { roleMiddleware } from "../../../middleware/role.middleware";
 import { authMiddleware } from "../../../middleware/auth.middleware";
@@ -105,6 +106,18 @@ test("el código correcto habilita la administración", async () => {
   assert.equal(status, 200);
   assert.equal(data.user.role, "admin");
   assert.equal((await call("/admin", data.token)).status, 200);
+});
+
+test("el celular queda habilitado un año y la administración, 8 horas", async () => {
+  const hours = (token: string) => {
+    const { iat, exp } = jwt.decode(token) as { iat: number; exp: number };
+    return (exp - iat) / 3600;
+  };
+  const token = await login();
+  const { data } = await call("/users/admin-access", token, { code: CODE });
+
+  assert.equal(hours(token), 365 * 24);
+  assert.equal(hours(data.token), 8);
 });
 
 test("un código incorrecto no da token", async () => {
