@@ -2,7 +2,6 @@
 import type { Request, Response } from "express";
 import { saleUseCases } from "../useCases/sale.useCases";
 
-// Errores de negocio: código interno -> respuesta HTTP.
 const saleErrors: Record<string, { status: number; message: string }> = {
   "ID-INVALIDO": {
     status: 400,
@@ -105,10 +104,7 @@ const saleErrors: Record<string, { status: number; message: string }> = {
   },
 };
 
-// Todas las respuestas de error incluyen `codigo` para que el
-// frontend pueda mostrar un mensaje preciso y reaccionar ante él.
 function respondSaleError(error: unknown, res: Response): void {
-  // MongoDB devuelve el código 11000 cuando se repite un índice único.
   if (
     typeof error === "object" &&
     error !== null &&
@@ -134,7 +130,6 @@ function respondSaleError(error: unknown, res: Response): void {
       return;
     }
 
-    // Errores de validación o conversión de datos de Mongoose.
     if (
       error.name === "ValidationError" ||
       error.name === "CastError"
@@ -172,7 +167,6 @@ const saleController = {
     }
   },
 
-  // Actualizar una visita que todavía no tiene compra registrada.
   update: async (req: Request, res: Response): Promise<void> => {
     try {
       const id = req.params.id;
@@ -201,7 +195,6 @@ const saleController = {
     }
   },
 
-  // Listar todas las visitas y ventas.
   list: async (_req: Request, res: Response): Promise<void> => {
     try {
       const sales = await saleUseCases.list();
@@ -219,7 +212,6 @@ const saleController = {
     }
   },
 
-  // Consultar el historial de un cliente.
   findByClient: async (req: Request, res: Response): Promise<void> => {
     try {
       const clientId = req.params.clientId;

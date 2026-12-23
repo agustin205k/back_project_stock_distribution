@@ -12,16 +12,12 @@ import { roleMiddleware } from "../../../middleware/role.middleware";
 
 const deliveryRouter = Router();
 
-// Todas las rutas requieren iniciar sesión.
 deliveryRouter.use(authMiddleware);
 
-// Política vigente (2026-11-15): el empleado opera Reparto completo.
 const operativeRoles = roleMiddleware("admin", "employee");
 
-// Reparto activo (se declara antes que las rutas con :id).
 deliveryRouter.get("/active", operativeRoles, deliveryControllers.getActive);
 
-// Cierres históricos.
 deliveryRouter.get(
   "/",
   operativeRoles,
@@ -30,7 +26,6 @@ deliveryRouter.get(
   deliveryControllers.listClosings,
 );
 
-// Crear el reparto activo (idempotente por claveUnica).
 deliveryRouter.post(
   "/",
   operativeRoles,
@@ -39,7 +34,6 @@ deliveryRouter.post(
   deliveryControllers.create,
 );
 
-// Guardar el estado del reparto activo (control de revisión).
 deliveryRouter.patch(
   "/:id",
   operativeRoles,
@@ -48,7 +42,6 @@ deliveryRouter.patch(
   deliveryControllers.save,
 );
 
-// Finalizar el reparto y guardar el cierre (idempotente).
 deliveryRouter.post(
   "/:id/finish",
   operativeRoles,

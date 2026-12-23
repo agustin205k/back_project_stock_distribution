@@ -20,7 +20,6 @@ export const purchaseService = {
       .sort({ date: -1 })
       .limit(200),
 
-  /** Centavos comprados en el período. */
   async totalCentsBetween(from: Date, to: Date) {
     const [result] = await PurchaseModel.aggregate<{ total: number }>([
       { $match: { date: { $gte: from, $lt: to } } },
@@ -31,10 +30,6 @@ export const purchaseService = {
 
   findById: (id: string) => PurchaseModel.findById(id).populate('supplier', 'name'),
 
-  /**
-   * Ejecuta `work` en una transacción: si algo falla, no queda nada guardado a medias.
-   * Los servicios de otros módulos se suman solos por `transactionAsyncLocalStorage`.
-   */
   inTransaction: <T>(work: () => Promise<T>): Promise<T> =>
     mongoose.connection.transaction(work) as Promise<T>,
 };

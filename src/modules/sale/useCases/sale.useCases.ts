@@ -62,7 +62,6 @@ const validPaymentMethods = [
   "fiado",
 ];
 
-// Validaciones que comparten crear y actualizar.
 function validateVisit(data: CreateSaleData): void {
   if (
     typeof data.date !== "string" ||
@@ -111,7 +110,6 @@ function validateVisit(data: CreateSaleData): void {
   }
 }
 
-// La clave de idempotencia es opcional, pero si viene mal se rechaza.
 function normalizeRequestId(value: unknown): string | undefined {
   if (value === undefined || value === null || value === "") {
     return undefined;
@@ -130,7 +128,6 @@ function normalizeRequestId(value: unknown): string | undefined {
   return clean;
 }
 
-// Alias de la transferencia, o "" si la venta no se pagó así.
 function aliasOf(data: CreateSaleData): string {
   if (data.status !== "compro" || data.paymentMethod !== "transferencia") {
     return "";
@@ -141,7 +138,6 @@ function aliasOf(data: CreateSaleData): string {
     : "";
 }
 
-// Es opcional: puede que todavía no haya ningún alias agendado.
 async function prepareAlias(data: CreateSaleData): Promise<string | undefined> {
   const alias = aliasOf(data);
 
@@ -154,8 +150,6 @@ async function prepareAlias(data: CreateSaleData): Promise<string | undefined> {
   return alias;
 }
 
-// Un reenvío trae los mismos datos. Los precios no se comparan: pueden haber
-// cambiado entre un envío y otro sin que la venta sea distinta.
 function isSameRequest(sale: Sale, data: CreateSaleData): boolean {
   const productsOf = (items: { productId: unknown; quantity: number }[]) =>
     items
@@ -192,7 +186,6 @@ function isDuplicateError(error: unknown): boolean {
   );
 }
 
-// Arma los productos y calcula el total (sólo si el estado es "compro").
 async function prepareProducts(
   data: CreateSaleData,
   client: Awaited<ReturnType<typeof clientsServices.getById>>,
@@ -202,7 +195,6 @@ async function prepareProducts(
   taken: ContainerCount;
 }> {
   const soldProducts: SoldProduct[] = [];
-  // Envases llenos que se lleva el cliente.
   const taken: ContainerCount = {
     sodaContainers: 0,
     containers12L: 0,
@@ -243,8 +235,6 @@ async function prepareProducts(
       throw new Error("PRODUCTO-INACTIVO");
     }
 
-    // Buscar si el cliente tiene un precio especial.
-
     const specialPrice = client?.specialPrices.get(
       product._id.toString(),
     );
@@ -270,7 +260,6 @@ async function prepareProducts(
   return { soldProducts, total, taken };
 }
 
-// Valida y normaliza el medio de pago / pago inicial.
 function preparePayment(data: CreateSaleData, total: number): number {
   if (data.status !== "compro") {
     return 0;
@@ -294,8 +283,6 @@ function preparePayment(data: CreateSaleData, total: number): number {
     throw new Error("PAGO-INICIAL-INVALIDO");
   }
 
-  // Efectivo y transferencia cancelan el total.
-
   if (
     data.paymentMethod === "efectivo" ||
     data.paymentMethod === "transferencia"
@@ -306,8 +293,6 @@ function preparePayment(data: CreateSaleData, total: number): number {
   return initialPayment;
 }
 
-// Al cerrar una compra actualiza los envases que tiene el cliente. Si no se
-// informaron los devueltos no se toca la ficha.
 async function exchangeContainers(
   clientId: string,
   taken: ContainerCount,
@@ -324,22 +309,16 @@ async function exchangeContainers(
 
 const saleUseCases = {
   create: async (data: CreateSaleData): Promise<SaleDocument> => {
-    // 1. Validar los datos generales de la visita.
 
     validateVisit(data);
 
     const signature = data.deliverySignature.trim();
-
-    // 2. Comprobar que el cliente exista.
 
     const client = await clientsServices.getById(data.clientId);
 
     if (!client) {
       throw new Error("CLIENTE-NOT-FOUND");
     }
-
-    // 3. Idempotencia: si este intento de guardado ya se procesó,
-    //    se devuelve la venta creada en lugar de duplicarla.
 
     const requestId = normalizeRequestId(data.requestId);
 
@@ -359,21 +338,15 @@ const saleUseCases = {
       }
     }
 
-    // 4. Reglas sobre las visitas que ya existen en este reparto.
-
     const previousVisits = await saleService.findByReparto(
       data.clientId,
       data.date,
       signature,
     );
 
-    // Si queda una visita sin comprar (repasar / no estaba / no compró),
-    // hay que actualizarla en lugar de crear otra.
     if (previousVisits.some((visit) => visit.status !== "compro")) {
       throw new Error("VISITA-PENDIENTE-DE-ACTUALIZAR");
     }
-
-    // 5. Preparar los productos y el pago.
 
     const { soldProducts, total, taken } = await prepareProducts(
       data,
@@ -385,8 +358,6 @@ const saleUseCases = {
     const returnedContainers = isPurchase
       ? parseReturned(data.returnedContainers)
       : undefined;
-
-    // 6. Guardar la visita o venta en MongoDB.
 
     const newSale: Sale = {
       clientId: new Types.ObjectId(data.clientId),
@@ -416,8 +387,6 @@ const saleUseCases = {
         return sale;
       });
     } catch (error) {
-      // Si dos envíos simultáneos cruzaron la guarda, se devuelve
-      // la venta que ya quedó creada con la misma solicitud.
       if (requestId && isDuplicateError(error)) {
         const previousSale = await saleService.findBySolicitudId(requestId);
 
@@ -433,10 +402,6 @@ const saleUseCases = {
       throw error;
     }
   },
-
-  // Actualizar una visita que todavía no tiene compra registrada.
-  // Las visitas con estado "compro" no se modifican: para eso se
-  // registra una venta nueva en el mismo reparto.
 
   update: async (
     id: string,
@@ -459,7 +424,6 @@ const saleUseCases = {
     }
 
     if (existingSale.status === "compro") {
-      // La compra se guardó pero la respuesta no llegó: es el mismo envío.
       if (isSameRequest(existingSale, data)) return existingSale;
 
       throw new Error("VENTA-COMPRO-NO-EDITABLE");
@@ -514,13 +478,9 @@ const saleUseCases = {
     });
   },
 
-  // Listar todas las visitas y ventas.
-
   list: async (): Promise<SaleDocument[]> => {
     return await saleService.list();
   },
-
-  // Buscar el historial de visitas y ventas de un cliente.
 
   findByClient: async (
     clientId: string,

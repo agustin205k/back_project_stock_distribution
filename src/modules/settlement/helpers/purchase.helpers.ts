@@ -12,7 +12,6 @@ export interface PurchaseItem extends PurchaseItemInput {
   subtotalCents: number;
 }
 
-/** Subtotal en centavos enteros (los insumos pueden llevar cantidades con decimales). */
 export function itemSubtotalCents(item: Pick<PurchaseItemInput, 'quantity' | 'unitCostCents'>) {
   return Math.round(item.quantity * item.unitCostCents);
 }
@@ -21,7 +20,6 @@ export function purchaseTotalCents(items: Array<Pick<PurchaseItem, 'subtotalCent
   return items.reduce((total, item) => total + item.subtotalCents, 0);
 }
 
-/** Indica si el mismo artículo viene más de una vez en la compra. */
 export function hasRepeatedArticles(
   items: Array<Pick<PurchaseItemInput, 'articleType' | 'article'>>,
 ) {

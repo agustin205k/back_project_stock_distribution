@@ -1,9 +1,6 @@
 import { UserModel, type UserDocument } from "../models/user.model";
 
 const usersServices = {
-  // La cuenta de la app es una sola: la que tiene rol admin. Las cuentas de
-  // empleado que hayan quedado en la base conservan su historial, pero ya
-  // no pueden iniciar sesión.
   findAccountByEmail: async (email: string): Promise<UserDocument | null> => {
     return await UserModel.findOne({
       email: email.trim().toLowerCase(),
@@ -11,12 +8,6 @@ const usersServices = {
     }).select("+password");
   },
 
-  /**
-   * Suma un intento de código de administrador. Devuelve null si la cuenta
-   * no puede intentar: agotó los intentos o ya no está activa. El intento
-   * se cuenta antes de comparar el código y en una sola operación, para que
-   * no se pueda pasar el límite mandando muchos a la vez.
-   */
   addAdminCodeAttempt: async (
     id: string,
     maxAttempts: number,
@@ -50,7 +41,6 @@ const usersServices = {
     ).select("+adminCodeHash");
   },
 
-  /** La cuenta de la app, a cuyo nombre trabaja el reparto. */
   findAccount: async (): Promise<UserDocument | null> => {
     return await UserModel.findOne({ role: "admin", active: true });
   },
@@ -63,10 +53,6 @@ const usersServices = {
     }).select("+password");
   },
 
-  /**
-   * Cambia el email y la contraseña de la cuenta que ya existe (el resto
-   * queda igual). Vale una sola vez: devuelve false si ya se eligieron.
-   */
   createCredentials: async (
     email: string,
     password: string,
@@ -97,7 +83,6 @@ const usersServices = {
     );
   },
 
-  /** Guarda el código nuevo y borra los intentos fallidos del anterior. */
   saveAdminCode: async (id: string, adminCodeHash: string): Promise<void> => {
     await UserModel.updateOne(
       { _id: id },

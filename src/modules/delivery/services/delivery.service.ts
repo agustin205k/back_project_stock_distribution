@@ -29,7 +29,6 @@ type ClosingsFilter = {
 };
 
 const deliveryServices = {
-  // Crear un reparto activo (un solo documento: atómico por sí mismo).
   create: async (data: CreationData): Promise<DeliveryDocument> => {
     return await DeliveryModel.create({
       ...data,
@@ -56,9 +55,6 @@ const deliveryServices = {
     return await DeliveryModel.findOne({ status: "active" });
   },
 
-  // Guarda el estado del reparto activo sólo si la revisión coincide con
-  // la que conoce el cliente. Devuelve null si no hubo coincidencia
-  // (otro dispositivo guardó antes, o el reparto ya no está activo).
   saveActive: async (
     id: string,
     baseRevision: number,
@@ -71,7 +67,6 @@ const deliveryServices = {
     );
   },
 
-  // Cierra el reparto activo. Devuelve null si ya no estaba activo.
   finishActive: async (
     id: string,
     items: DeliveryItem[],
@@ -87,8 +82,6 @@ const deliveryServices = {
     );
   },
 
-  // Cierres históricos: la fecha es texto YYYY-MM-DD, así que $gte/$lte
-  // ordena cronológicamente.
   listClosings: async (
     filter: ClosingsFilter,
   ): Promise<DeliveryDocument[]> => {

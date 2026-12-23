@@ -58,7 +58,6 @@ async function login(): Promise<string> {
   return data.token;
 }
 
-// Los tres datos que pide administración.
 const adminAccess = (code: unknown, changes: object = {}) =>
   call("/users/admin-access", "", {
     email: account.email,
@@ -104,7 +103,6 @@ beforeEach(async () => {
   mock.method(usersServices, "clearAdminCodeAttempts", async () => {
     attempts = 0;
   });
-  // El límite de ingresos cuenta en la base: acá no hay ninguna conectada.
   mock.method(RateLimitHit, "findOneAndUpdate", () => ({
     lean: async () => ({ count: 1 }),
   }));

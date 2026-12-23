@@ -6,8 +6,6 @@ interface Product {
   name: string;
   price: number;
   active: boolean;
-  // Asset SVG que representa al producto en el front. Si no tiene, el
-  // front lo deduce del nombre.
   asset?: ProductAsset;
   imageUrl?: string;
   imagePublicId?: string;
