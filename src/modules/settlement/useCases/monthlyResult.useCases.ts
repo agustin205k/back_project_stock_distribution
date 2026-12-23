@@ -5,10 +5,6 @@ import { expenseService } from '../services/expense.service';
 import { purchaseService } from '../services/purchase.service';
 
 export const monthlyResultUseCases = {
-  /**
-   * Ganancia o pérdida del mes: vendido - comprado - gastos.
-   * Los pagos a proveedores no se restan: ya cuentan como compra.
-   */
   async get(month = currentMonth()) {
     const { from, to } = monthRange(month);
     const [sold, purchasesCents, expensesCents] = await Promise.all([

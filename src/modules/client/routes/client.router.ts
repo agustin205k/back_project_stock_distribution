@@ -7,10 +7,8 @@ import { uploadImageMiddleware } from "../../../middleware/upload.middleware";
 
 const clientRouter = Router();
 
-// Todas las rutas requieren iniciar sesión.
 clientRouter.use(authMiddleware);
 
-// Lectura: administrador y empleado.
 clientRouter.get(
   "/",
   roleMiddleware("admin", "employee"),
@@ -35,7 +33,6 @@ clientRouter.patch(
   clientController.update,
 );
 
-// Foto de la casa (Cloudinary): una imagen en el campo "imagen".
 clientRouter.put(
   "/:id/photo",
   roleMiddleware("admin", "employee"),
@@ -49,7 +46,6 @@ clientRouter.delete(
   clientController.removePhoto,
 );
 
-// Eliminar: sólo administrador (el repartidor no puede).
 clientRouter.delete(
   "/:id",
   roleMiddleware("admin"),

@@ -21,13 +21,8 @@ interface Client {
   containers20L: number;
   naturalDispenser: number;
   hotColdDispenser: number;
-  // Ubicación del domicilio (opcional). Los clientes anteriores no la
-  // tienen: se leen como null.
   lat?: number | null;
   lng?: number | null;
-  // Foto de la casa (Cloudinary). Opcional. El publicId no se devuelve en
-  // las respuestas (select: false): sólo lo usa el servidor para borrar la
-  // imagen anterior.
   photoUrl?: string | null;
   photoPublicId?: string | null;
 }

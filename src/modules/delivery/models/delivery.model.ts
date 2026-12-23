@@ -1,8 +1,5 @@
 import { model, Schema, type HydratedDocument, type Types } from "mongoose";
 
-// Días de reparto y etapas: coinciden con los tipos que ya usa
-// Reparto.tsx en el frontend (la etapa "inicio" es sólo local: todavía no
-// existe un reparto que guardar).
 const DELIVERY_DAYS = [
   "Lunes",
   "Martes",
@@ -27,8 +24,6 @@ type DeliveryDay = (typeof DELIVERY_DAYS)[number];
 type DeliveryStage = (typeof DELIVERY_STAGES)[number];
 type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 
-// Producto del reparto: productId como string (ObjectId de producto o id
-// legado numérico), igual que decide el frontend.
 interface DeliveryItem {
   productId: string;
   name: string;
@@ -38,7 +33,6 @@ interface DeliveryItem {
   returnedEmpty: number;
 }
 
-// Item del cierre: los mismos campos más los que calcula el reporte.
 interface ClosingItem extends DeliveryItem {
   sold?: number;
   registeredSold?: number;
@@ -55,8 +49,6 @@ interface PaymentMethodTotals {
   collectedToday: number;
   toCollect: number;
   grandTotal: number;
-  // Deudas de otros días cobradas durante el reparto (ya incluidas en
-  // collectedToday).
   debtCollected?: number;
 }
 
@@ -71,23 +63,15 @@ interface DeliveryClosing {
 }
 
 interface Delivery {
-  // Clave de idempotencia de la creación (índice único). Para los
-  // deliveries finalizados es también el `id` del registro de historial.
   uniqueKey: string;
   status: DeliveryStatus;
   stage: DeliveryStage;
-  // Fecha real de salida en formato YYYY-MM-DD.
   date: string;
   day: DeliveryDay;
   items: DeliveryItem[];
-  // Sólo existe cuando el reparto está finalizado.
   closing?: DeliveryClosing;
-  // Contador de cambios: permite detectar que otro dispositivo guardó
-  // antes (control de concurrencia optimista).
   revision: number;
   userId: Types.ObjectId;
-  // Email de quien creó el reparto (mismo dato que guardaba el historial
-  // local en `empleado`).
   employee: string;
 }
 
@@ -124,7 +108,6 @@ const closingItemSchema = new Schema<ClosingItem>(
     sold: { type: Number },
     registeredSold: { type: Number },
     soldByReturn: { type: Number },
-    // La diferencia puede ser negativa.
     difference: { type: Number },
     amount: { type: Number },
   },
@@ -178,23 +161,17 @@ const deliverySchema = new Schema<Delivery>(
   { timestamps: true },
 );
 
-// Idempotencia de la creación.
 deliverySchema.index({ uniqueKey: 1 }, { unique: true });
 
-// A lo sumo UN reparto activo a la vez: el filtro parcial hace que el
-// índice único sólo aplique a los documentos con estado "activo". Un
-// segundo dispositivo que intente crear otro recibe el existente.
 deliverySchema.index(
   { status: 1 },
   { unique: true, partialFilterExpression: { status: "active" } },
 );
 
-// Consulta de cierres históricos.
 deliverySchema.index({ status: 1, date: -1 });
 
 type DeliveryDocument = HydratedDocument<Delivery>;
 
-// El tercer argumento fija el nombre de la colección en MongoDB.
 const DeliveryModel = model<Delivery>("Delivery", deliverySchema, "repartos");
 
 export type {

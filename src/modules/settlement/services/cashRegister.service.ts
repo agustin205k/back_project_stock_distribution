@@ -15,7 +15,6 @@ export const cashRegisterService = {
   findById: (id: string) => CashRegisterModel.findById(id),
   findOpen: () => CashRegisterModel.findOne({ status: CashRegisterStatus.ABIERTO }),
 
-  /** Cierra solo si sigue abierta: devuelve null si otro dispositivo la cerró antes. */
   close: (id: string, data: CloseCashRegisterData) =>
     CashRegisterModel.findOneAndUpdate(
       { _id: id, status: CashRegisterStatus.ABIERTO },

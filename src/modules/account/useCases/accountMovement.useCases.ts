@@ -30,9 +30,6 @@ type RegisterResult = {
   alreadyApplied: boolean;
 };
 
-// Conflicto de idempotencia: la clave ya existía pero con contenido
-// distinto. Lleva el movimiento guardado para que la respuesta muestre
-// qué quedó registrado.
 class UniqueKeyConflictError extends Error {
   readonly movement: AccountMovementDocument;
 
@@ -54,9 +51,6 @@ function aliasOf(data: AccountMovementData): string | undefined {
     : undefined;
 }
 
-// Compara el contenido recibido con el ya guardado, sin tocar usuarioId
-// ni timestamps. En "deuda" el medio de pago es opcional: si alguno de
-// los dos lados no lo trae, no hay conflicto por ese campo.
 function contentMatches(
   existing: AccountMovementDocument,
   data: AccountMovementData,
@@ -110,8 +104,6 @@ function contentMatches(
   return true;
 }
 
-// Validaciones de estructura (sin reglas comerciales nuevas): el saldo
-// y las fórmulas de deuda/pago siguen viviendo en el frontend.
 function validateData(data: AccountMovementData): void {
   if (
     typeof data.clientId !== "string" ||
@@ -148,8 +140,6 @@ function validateData(data: AccountMovementData): void {
     throw new Error("IMPORTE-INVALIDO");
   }
 
-  // El medio de pago corresponde a los cobros: es obligatorio en "pago"
-  // y "venta-cobrada"; en "deuda" queda opcional.
   if (data.type === "pago" || data.type === "venta-cobrada") {
     if (!data.paymentMethod) {
       throw new Error("MEDIO-PAGO-REQUERIDO");
@@ -184,9 +174,6 @@ const accountMovementUseCases = {
 
     const uniqueKey = data.uniqueKey.trim();
 
-    // 1. Idempotencia por consulta previa: si esta clave ya se registró
-    //    con el mismo contenido, se devuelve el movimiento existente sin
-    //    duplicarlo; si el contenido difiere, es un conflicto.
     const existing =
       await accountMovementServices.findByUniqueKey(uniqueKey);
 
@@ -220,10 +207,6 @@ const accountMovementUseCases = {
 
       return { movement, alreadyApplied: false };
     } catch (error) {
-      // 2. Si dos envíos simultáneos cruzaron la guarda, el índice único
-      //    devuelve el error 11000: se reconsulta y se responde que ya
-      //    estaba aplicado (el documento no se duplicó). Mismo criterio
-      //    que en la consulta previa: contenido distinto = conflicto.
       if (isDuplicateError(error)) {
         const prior =
           await accountMovementServices.findByUniqueKey(uniqueKey);

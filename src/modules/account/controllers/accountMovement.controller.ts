@@ -19,8 +19,6 @@ function userOf(res: Response): UserLocals {
   return user;
 }
 
-// Errores de negocio: código interno -> respuesta HTTP (mismo patrón
-// que stock.controller.ts, con el campo `message`).
 function respondError(res: Response, error: unknown, message: string): void {
   if (error instanceof Error) {
     if (error.message === "SIN-SESION") {
@@ -83,8 +81,6 @@ function respondError(res: Response, error: unknown, message: string): void {
       return;
     }
 
-    // Misma clave con contenido distinto: no se crea nada y se devuelve
-    // el movimiento ya guardado para identificar qué quedó registrado.
     if (error instanceof UniqueKeyConflictError) {
       res.status(409).json({
         message:
@@ -95,8 +91,6 @@ function respondError(res: Response, error: unknown, message: string): void {
       return;
     }
 
-    // El índice único de claveUnica: si llegara acá (el use case ya lo
-    // resuelve antes), se responde como duplicado y no se crea nada.
     if (isDuplicateError(error)) {
       res.status(409).json({
         message: "Este movimiento ya estaba registrado",
@@ -118,7 +112,6 @@ function respondError(res: Response, error: unknown, message: string): void {
 }
 
 const accountMovementControllers = {
-  // GET /cuentas — todos los movimientos (con filtros opcionales).
   list: async (req: Request, res: Response): Promise<void> => {
     try {
       const { clientId, dateFrom, dateTo, limit } = req.query as {
@@ -141,7 +134,6 @@ const accountMovementControllers = {
     }
   },
 
-  // GET /cuentas/cliente/:clienteId — movimientos de un cliente.
   listByClient: async (req: Request, res: Response): Promise<void> => {
     try {
       const clientId = req.params.clientId;
@@ -161,10 +153,6 @@ const accountMovementControllers = {
     }
   },
 
-  // POST /cuentas — registrar un movimiento (deuda, pago o venta
-  // cobrada). 201 = creado; 200 + yaAplicado = misma clave y mismo
-  // contenido; 409 + CLAVE-UNICA-CONFLICTO = misma clave con contenido
-  // distinto (no se crea nada).
   register: async (req: Request, res: Response): Promise<void> => {
     try {
       const user = userOf(res);

@@ -4,7 +4,6 @@ import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 
 export interface OrderItem {
   product: Types.ObjectId;
-  /** Nombre y precio al momento del pedido: quedan aunque el producto cambie. */
   name: string;
   quantity: number;
   price: number;
@@ -12,13 +11,11 @@ export interface OrderItem {
 
 export interface Order {
   client?: Types.ObjectId | null;
-  /** Datos de los pedidos de la tienda web, que no tienen cliente registrado. */
   customerName?: string;
   customerPhone?: string;
   address?: string;
   lat?: number;
   lng?: number;
-  /** De dónde vino: sin valor, lo cargó el administrador. */
   origin?: 'TIENDA_WEB';
   items: OrderItem[];
   total: number;

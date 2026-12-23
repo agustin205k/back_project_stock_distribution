@@ -6,7 +6,6 @@ import { rateLimit, type HitCounter } from './rateLimit.middleware';
 
 const MINUTE = 60_000;
 
-/** Contador en memoria, igual al de la base. */
 function memoryCounter() {
   const hits = new Map<string, number>();
   const counter: HitCounter = async (key, windowStart) => {
