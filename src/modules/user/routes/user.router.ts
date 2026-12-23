@@ -42,6 +42,9 @@ userRouter.post(
   userController.changeAdminCode,
 );
 
+// Elegir el email y la contraseña por primera vez, con el enlace de un solo uso
+userRouter.post("/setup", accountLimit, userController.createCredentials);
+
 // Cambiar el email o la contraseña de la cuenta, desde administración
 userRouter.post(
   "/account",

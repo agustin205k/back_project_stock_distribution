@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
 import type { Role, UserDocument } from "../models/user.model";
+import { isSetupKey } from "../helpers/setupKey.helpers";
 import { usersServices } from "../services/user.service";
 
 export const MAX_CODE_ATTEMPTS = 5;
@@ -93,6 +94,26 @@ const userUseCases = {
     }
 
     await usersServices.saveAdminCode(userId, await bcrypt.hash(code, 10));
+  },
+
+  /** Primera vez: el administrador elige sus datos con el enlace de un solo uso. */
+  createCredentials: async (
+    key: string,
+    email: string,
+    password: string,
+  ): Promise<void> => {
+    if (!isSetupKey(key)) {
+      throw new Error("INVALID-KEY");
+    }
+
+    const created = await usersServices.createCredentials(
+      email,
+      await bcrypt.hash(password, 10),
+    );
+
+    if (!created) {
+      throw new Error("INVALID-KEY");
+    }
   },
 
   /** Cambia el email o la contraseña de la cuenta. Devuelve el email que queda. */
