@@ -58,6 +58,17 @@ const usersServices = {
     }).select("+password");
   },
 
+  updateAccount: async (
+    id: string,
+    changes: { email?: string; password?: string },
+  ): Promise<UserDocument | null> => {
+    return await UserModel.findOneAndUpdate(
+      { _id: id, role: "admin", active: true },
+      { $set: changes },
+      { returnDocument: "after", runValidators: true },
+    );
+  },
+
   /** Guarda el código nuevo y borra los intentos fallidos del anterior. */
   saveAdminCode: async (id: string, adminCodeHash: string): Promise<void> => {
     await UserModel.updateOne(
