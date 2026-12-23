@@ -15,7 +15,6 @@ export const transferAliasUseCases = {
     return alias;
   },
 
-  /** Lo que entró a cada alias por día: ventas más deudas cobradas. */
   async income(from: string, to: string): Promise<TransferIncome[]> {
     const lists = await Promise.all([
       transferAliasService.salesIncome(from, to),

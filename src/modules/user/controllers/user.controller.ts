@@ -152,7 +152,6 @@ const userController = {
       );
       res.status(200).json({ message: "Código de seguridad guardado" });
     } catch (error) {
-      // 403 y no 401: la sesión sigue siendo válida.
       if (error instanceof Error && error.message === "INVALID-PASSWORD") {
         res.status(403).json({ message: "La contraseña no es correcta" });
         return;
@@ -254,7 +253,6 @@ const userController = {
       );
       res.status(200).json({ message: "Cuenta actualizada", email: saved });
     } catch (error) {
-      // 403 y no 401: la sesión sigue siendo válida.
       if (error instanceof Error && error.message === "INVALID-PASSWORD") {
         res.status(403).json({ message: "La contraseña actual no es correcta" });
         return;

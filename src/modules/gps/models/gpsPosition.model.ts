@@ -1,21 +1,14 @@
 import { model, Schema, type HydratedDocument, type Types } from "mongoose";
 
-// Los puntos de GPS viejos se borran solos: sólo sirven para ver el
-// recorrido del reparto en curso.
 const LIFETIME_DAYS = 30;
 
 interface GpsPosition {
-  // Clave única del reparto activo al que pertenece la posición.
   uniqueKey: string;
   lat: number;
   lng: number;
-  // Precisión de la señal, en metros.
   precision?: number | null;
-  // Velocidad, en km/h.
   speed?: number | null;
-  // Momento en que el dispositivo tomó la señal.
   recordedAt: Date;
-  // Quién envió la posición (usuario del token).
   userId: Types.ObjectId;
 }
 
@@ -32,10 +25,8 @@ const gpsPositionSchema = new Schema<GpsPosition>(
   { timestamps: true },
 );
 
-// Consulta del recorrido de un reparto, en orden de tiempo.
 gpsPositionSchema.index({ uniqueKey: 1, recordedAt: 1 });
 
-// Borrado automático de puntos viejos.
 gpsPositionSchema.index(
   { createdAt: 1 },
   { expireAfterSeconds: LIFETIME_DAYS * 24 * 60 * 60 },
@@ -43,7 +34,6 @@ gpsPositionSchema.index(
 
 type GpsPositionDocument = HydratedDocument<GpsPosition>;
 
-// El tercer argumento fija el nombre de la colección en MongoDB.
 const GpsPositionModel = model<GpsPosition>(
   "GpsPosition",
   gpsPositionSchema,

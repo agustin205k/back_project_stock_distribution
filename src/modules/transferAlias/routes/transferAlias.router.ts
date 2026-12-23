@@ -11,7 +11,6 @@ transferAliasRouter.use(authMiddleware);
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-// El repartidor también cobra por transferencia: puede ver y agendar alias.
 transferAliasRouter.get('/', roleMiddleware('admin', 'employee'), transferAliasController.list);
 
 transferAliasRouter.post(
@@ -21,7 +20,6 @@ transferAliasRouter.post(
     .isString()
     .bail()
     .trim()
-    // Un alias (letras, números, punto y guion) o un CBU/CVU de 22 dígitos.
     .matches(/^[a-zA-Z0-9.-]{6,22}$/)
     .withMessage('El alias tiene entre 6 y 22 letras, números, puntos o guiones'),
   body('holder').optional().isString().trim().isLength({ max: 80 }).withMessage('Titular inválido'),

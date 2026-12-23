@@ -16,7 +16,6 @@ export interface CloseCashRegisterInput {
 
 const ALREADY_OPEN = 'Ya hay una caja abierta: cerrala antes de abrir otra';
 
-/** Ventas y plata que entró y salió entre la apertura y `until`. */
 async function getTotals(register: { openedAt: Date; openingCashCents: number }, until: Date) {
   const from = register.openedAt;
   const [
@@ -51,7 +50,6 @@ async function getTotals(register: { openedAt: Date; openingCashCents: number },
 export const cashRegisterUseCases = {
   listClosed: () => cashRegisterService.listClosed(),
 
-  /** La caja abierta con sus totales, o null si no hay ninguna. */
   async getCurrent() {
     const register = await cashRegisterService.findOpen();
     if (!register) return null;
@@ -69,13 +67,11 @@ export const cashRegisterUseCases = {
     try {
       return await cashRegisterService.create({ openingCashCents, openedBy });
     } catch (error) {
-      // Dos dispositivos la abrieron a la vez: el índice único frenó al segundo.
       if (isDuplicateError(error)) throw new ConflictError(ALREADY_OPEN);
       throw error;
     }
   },
 
-  /** Cierra la caja y guarda la diferencia con lo contado. */
   async close(id: string, input: CloseCashRegisterInput, closedBy: string) {
     const register = await cashRegisterService.findById(id);
     if (!register) {

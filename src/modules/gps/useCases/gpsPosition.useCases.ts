@@ -23,8 +23,6 @@ type ActiveResult = {
   positions: PublicPosition[];
 };
 
-// Una señal puede llegar tarde (sin conexión), pero no de hace más de un
-// día ni del futuro: son fechas mal puestas del dispositivo.
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_AHEAD_MS = 5 * 60 * 1000;
 
@@ -39,8 +37,6 @@ function aPublica(position: GpsPositionDocument): PublicPosition {
 }
 
 const gpsPositionUseCases = {
-  // Guarda una posición en el reparto activo. Si no hay reparto activo no
-  // hay a qué asociarla.
   register: async (
     userId: string,
     data: RegisterPositionData,
@@ -76,8 +72,6 @@ const gpsPositionUseCases = {
     return aPublica(saved);
   },
 
-  // Recorrido de un reparto cualquiera (por ejemplo, uno ya finalizado,
-  // para verlo en el historial). Sólo lectura.
   getByDelivery: async (
     uniqueKey: string,
     limit: number,
@@ -90,7 +84,6 @@ const gpsPositionUseCases = {
     return { uniqueKey, positions: positions.map(aPublica) };
   },
 
-  // Recorrido del reparto activo (o vacío si no hay ninguno).
   getActive: async (limit: number): Promise<ActiveResult> => {
     const delivery = await deliveryServices.findActive();
 

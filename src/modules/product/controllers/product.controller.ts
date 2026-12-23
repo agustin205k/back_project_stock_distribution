@@ -5,7 +5,6 @@ import { type Product } from "../models/product.model";
 
 type ProductBody = Record<string, unknown>;
 
-// El cliente nunca debe enviar estos campos por JSON: los genera el backend.
 function cleanBody(body: ProductBody): ProductBody {
   const { imageUrl, imagePublicId, ...rest } = body;
   void imageUrl;
@@ -17,7 +16,6 @@ function removeImageFlag(body: ProductBody): boolean {
   return body.removeImage === true || body.removeImage === "true";
 }
 
-// Id mal escrito o datos que no pasan la validación del modelo.
 function isInvalidData(error: unknown): boolean {
   return (
     error instanceof Error &&

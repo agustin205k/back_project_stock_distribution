@@ -3,7 +3,7 @@ import { type RequestHandler } from "express";
 import multer, { MulterError } from "multer";
 
 const IMAGE_FIELD = "image";
-const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
+const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 const upload = multer({
@@ -21,8 +21,6 @@ const upload = multer({
   },
 });
 
-// Recibe una sola imagen (campo "imagen") en memoria. Si la petición no es
-// multipart (p. ej. el JSON actual del frontend), pasa sin tocar nada.
 const uploadImageMiddleware: RequestHandler = (req, res, next) => {
   upload.single(IMAGE_FIELD)(req, res, (error) => {
     if (error) {
@@ -46,7 +44,6 @@ const uploadImageMiddleware: RequestHandler = (req, res, next) => {
       return;
     }
 
-    // Validación de tamaño también después de recibir el archivo.
     if (req.file && req.file.size > MAX_BYTES) {
       res.status(400).json({
         message: "La imagen supera el tamaño máximo de 4 MB",

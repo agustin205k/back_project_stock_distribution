@@ -13,7 +13,6 @@ function getConfiguration() {
   const apiKey = process.env.CLOUDINARY_API_KEY;
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
 
-  // Nunca incluimos los valores en el mensaje: solo decimos qué falta.
   if (!cloudName || !apiKey || !apiSecret) {
     const missing = [
       !cloudName ? "CLOUDINARY_CLOUD_NAME" : null,
@@ -36,7 +35,6 @@ let configured = false;
 function ensureConfiguration() {
   if (configured) return;
 
-  // El API Secret se pasa al SDK en memoria; jamás se registra ni se devuelve.
   const { cloudName, apiKey, apiSecret } = getConfiguration();
 
   cloudinary.config({

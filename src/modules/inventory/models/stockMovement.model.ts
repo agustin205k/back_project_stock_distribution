@@ -42,8 +42,6 @@ const STAGE_1_TYPES: readonly StockMovementType[] = [
 const STAGE_2_TYPES: readonly StockMovementType[] = [
   "llenado",
   "recepcion-vacio",
-  // Ampliación de Etapa 2: devolución de dispensers por cliente.
-  // La gestión completa (entregas, modalidad, estados) es de la Etapa 6.
   "devolucion-dispenser",
 ];
 

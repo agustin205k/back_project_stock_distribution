@@ -27,7 +27,6 @@ export const supplierUseCases = {
     return supplierService.create(data);
   },
 
-  /** Edita el proveedor. Se da de baja con isActive: false para no perder su historial. */
   async update(id: string, body: Record<string, unknown>) {
     const data = pickSupplierFields(body);
     await ensureUniqueName(data.name, id);

@@ -21,8 +21,6 @@ const monthQuery = query('month')
   .matches(MONTH_PATTERN)
   .withMessage('El mes tiene que ser AAAA-MM');
 
-// ---------- Caja ----------
-
 settlementRouter.get('/cash-registers', cashRegisterController.list);
 settlementRouter.get('/cash-registers/current', cashRegisterController.getCurrent);
 
@@ -48,8 +46,6 @@ settlementRouter.post(
   cashRegisterController.close,
 );
 
-// ---------- Gastos ----------
-
 settlementRouter.get('/expenses', monthQuery, validate, expenseController.list);
 
 settlementRouter.post(
@@ -72,8 +68,6 @@ settlementRouter.post(
 );
 
 settlementRouter.post('/expenses/:id/cancel', idParam, validate, expenseController.cancel);
-
-// ---------- Resultado del mes ----------
 
 settlementRouter.get('/results', monthQuery, validate, monthlyResultController.get);
 

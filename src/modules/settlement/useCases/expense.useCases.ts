@@ -5,7 +5,6 @@ import { cashRegisterService } from '../services/cashRegister.service';
 import { expenseService, type ExpenseData } from '../services/expense.service';
 
 export const expenseUseCases = {
-  /** Gastos del mes (también los anulados, que no suman al total). */
   async listByMonth(month = currentMonth()) {
     const { from, to } = monthRange(month);
     const [expenses, totalCents] = await Promise.all([
@@ -15,7 +14,6 @@ export const expenseUseCases = {
     return { month, totalCents, expenses };
   },
 
-  /** Lo que se paga en efectivo sale de la caja, así que tiene que estar abierta. */
   async create(data: ExpenseData) {
     if (data.paymentMethod === PaymentMethod.EFECTIVO && !(await cashRegisterService.findOpen())) {
       throw new ConflictError('Para pagar en efectivo primero hay que abrir la caja');
@@ -23,7 +21,6 @@ export const expenseUseCases = {
     return expenseService.create(data);
   },
 
-  /** Un gasto no se borra: se anula y queda quién y cuándo. */
   async cancel(id: string, cancelledBy: string) {
     if (!(await expenseService.findById(id))) {
       throw new NotFoundError('Gasto no encontrado');

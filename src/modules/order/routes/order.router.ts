@@ -9,7 +9,6 @@ import { orderController } from '../controllers/order.controller';
 
 const orderRouter = Router();
 
-// Los pedidos de la tienda los acepta o rechaza el reparto, según la zona.
 orderRouter.use(authMiddleware, roleMiddleware('admin', 'employee'));
 
 orderRouter.get('/', orderController.list);

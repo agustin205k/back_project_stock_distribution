@@ -10,10 +10,8 @@ import { roleMiddleware } from "../../../middleware/role.middleware";
 
 const accountsRouter = Router();
 
-// Todas las rutas requieren iniciar sesión.
 accountsRouter.use(authMiddleware);
 
-// Consultar todos los movimientos de cuenta (filtros opcionales).
 accountsRouter.get(
   "/",
   roleMiddleware("admin", "employee"),
@@ -22,14 +20,12 @@ accountsRouter.get(
   accountMovementControllers.list,
 );
 
-// Consultar los movimientos de un cliente.
 accountsRouter.get(
   "/client/:clientId",
   roleMiddleware("admin", "employee"),
   accountMovementControllers.listByClient,
 );
 
-// Registrar un movimiento (deuda, pago o venta cobrada).
 accountsRouter.post(
   "/",
   roleMiddleware("admin", "employee"),
