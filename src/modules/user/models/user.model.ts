@@ -9,7 +9,7 @@ interface User {
   password: string;
   role: Role;
   active: boolean;
-  // Código de administrador elegido desde la app (hash). Sin él vale ADMIN_CODE.
+  // Código de administrador elegido desde la app (hash).
   adminCodeHash?: string;
   // Intentos de código de administrador y hasta cuándo se cuentan.
   adminCodeAttempts: number;

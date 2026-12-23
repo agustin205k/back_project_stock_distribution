@@ -2,7 +2,6 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
 import type { Role, UserDocument } from "../models/user.model";
-import { configuredAdminCode, isSameCode } from "../helpers/adminCode.helpers";
 import { usersServices } from "../services/user.service";
 
 export const MAX_CODE_ATTEMPTS = 5;
@@ -65,11 +64,11 @@ const userUseCases = {
       throw new Error("TOO-MANY-ATTEMPTS");
     }
 
-    const isValid = user.adminCodeHash
-      ? await bcrypt.compare(code.trim(), user.adminCodeHash)
-      : isSameCode(code.trim(), configuredAdminCode());
+    if (!user.adminCodeHash) {
+      throw new Error("ADMIN-CODE-NOT-CHOSEN");
+    }
 
-    if (!isValid) {
+    if (!(await bcrypt.compare(code.trim(), user.adminCodeHash))) {
       throw new Error("INVALID-CODE");
     }
 
@@ -94,6 +93,32 @@ const userUseCases = {
     }
 
     await usersServices.saveAdminCode(userId, await bcrypt.hash(code, 10));
+  },
+
+  /** Cambia el email o la contraseña de la cuenta. Devuelve el email que queda. */
+  changeAccount: async (
+    userId: string,
+    password: string,
+    changes: { email?: string; newPassword?: string },
+  ): Promise<string> => {
+    const user = await usersServices.findAccountById(userId);
+
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      throw new Error("INVALID-PASSWORD");
+    }
+
+    const updated = await usersServices.updateAccount(userId, {
+      ...(changes.email ? { email: changes.email } : {}),
+      ...(changes.newPassword
+        ? { password: await bcrypt.hash(changes.newPassword, 10) }
+        : {}),
+    });
+
+    if (!updated) {
+      throw new Error("ACCOUNT-NOT-FOUND");
+    }
+
+    return updated.email;
   },
 };
 
