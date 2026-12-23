@@ -13,3 +13,13 @@ export function isValidPassword(password: string): boolean {
     /\d/.test(password)
   );
 }
+
+const USERNAME = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+
+export function isValidUsername(username: string): boolean {
+  return USERNAME.test(username);
+}
+
+export function employeeEmail(username: string): string {
+  return `${username}@reparto.invalid`;
+}

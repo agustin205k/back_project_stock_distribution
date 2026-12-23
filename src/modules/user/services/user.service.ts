@@ -1,4 +1,10 @@
+import { employeeEmail } from "../helpers/account.helpers";
 import { UserModel, type UserDocument } from "../models/user.model";
+
+const EMPLOYEE_WITH_ACCESS = {
+  role: "employee",
+  username: { $type: "string" },
+} as const;
 
 const usersServices = {
   findAccountByEmail: async (email: string): Promise<UserDocument | null> => {
@@ -41,8 +47,52 @@ const usersServices = {
     ).select("+adminCodeHash");
   },
 
-  findAccount: async (): Promise<UserDocument | null> => {
-    return await UserModel.findOne({ role: "admin", active: true });
+  findEmployeeByUsername: async (
+    username: string,
+  ): Promise<UserDocument | null> => {
+    return await UserModel.findOne({
+      username: username.trim().toLowerCase(),
+      role: "employee",
+      active: true,
+    }).select("+password");
+  },
+
+  isActiveEmployee: async (id: string): Promise<boolean> => {
+    const employee = await UserModel.exists({
+      _id: id,
+      ...EMPLOYEE_WITH_ACCESS,
+      active: true,
+    });
+
+    return employee !== null;
+  },
+
+  listEmployees: async (): Promise<UserDocument[]> => {
+    return await UserModel.find(EMPLOYEE_WITH_ACCESS).sort({ name: 1 });
+  },
+
+  createEmployee: async (data: {
+    name: string;
+    username: string;
+    password: string;
+  }): Promise<UserDocument> => {
+    return await UserModel.create({
+      ...data,
+      email: employeeEmail(data.username),
+      role: "employee",
+      active: true,
+    });
+  },
+
+  updateEmployee: async (
+    id: string,
+    changes: { password?: string; active?: boolean },
+  ): Promise<UserDocument | null> => {
+    return await UserModel.findOneAndUpdate(
+      { _id: id, ...EMPLOYEE_WITH_ACCESS },
+      { $set: changes },
+      { returnDocument: "after", runValidators: true },
+    );
   },
 
   findAccountById: async (id: string): Promise<UserDocument | null> => {
