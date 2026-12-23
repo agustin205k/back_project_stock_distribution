@@ -12,17 +12,14 @@ import { uploadImageMiddleware } from "../../../middleware/upload.middleware";
 
 const productRouter = Router();
 
-// Todas las rutas de productos requieren iniciar sesión.
 productRouter.use(authMiddleware);
 
-// Consultar productos: también los empleados (necesitan iniciar el reparto).
 productRouter.get(
   "/",
   roleMiddleware("admin", "employee"),
   productControllers.list,
 );
 
-// El resto de las operaciones: solamente administradores.
 productRouter.use(roleMiddleware("admin"));
 
 productRouter.post(

@@ -34,11 +34,9 @@ afterEach(() => mock.restoreAll());
 test('al cerrar calcula el efectivo esperado y la diferencia', async () => {
   const closed = await cashRegisterUseCases.close('1', { countedCashCents: 700_000 }, 'u');
 
-  // 1000 + 5000 + 500 + 1200,50 - 400 - 100,50 = 7200
   assert.equal(closed.expectedCashCents, 720_000);
   assert.equal(closed.differenceCents, -20_000);
   assert.equal(closed.transferTotalCents, 300_000);
-  // Los gastos por transferencia se informan, pero no descuentan efectivo.
   assert.equal(closed.transferExpensesCents, 70_000);
   assert.equal(closed.fiadoTotalCents, 150_000);
   assert.equal(closed.totalCents, 1_000_000);

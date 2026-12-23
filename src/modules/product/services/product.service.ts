@@ -28,7 +28,6 @@ const productsServices = {
     product: Partial<Product>,
   ): Promise<ProductDocument | null> => {
     const { asset, ...fields } = product;
-    // El body llega como texto: un asset vacío significa "sin asset".
     const assetRaw = asset as string | undefined;
     const update: Record<string, unknown> = {};
 
@@ -36,7 +35,6 @@ const productsServices = {
       if (Object.keys(fields).length > 0) {
         update.$set = fields;
       }
-      // Sin asset fijo: se borra y el front vuelve a deducirlo del nombre.
       update.$unset = { asset: "" };
     } else if (assetRaw !== undefined) {
       update.$set = { ...fields, asset: assetRaw };

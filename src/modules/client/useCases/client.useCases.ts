@@ -13,16 +13,12 @@ import { cloudinaryServices } from "../../../shared/services/cloudinary.service"
 
 const CLIENTS_FOLDER = "clientes";
 
-// La foto sólo se cambia por sus rutas propias: así nadie puede poner una
-// dirección de imagen cualquiera (ni el publicId de otra imagen) al crear o
-// editar un cliente.
 function withoutPhotoFields<T extends Partial<Client>>(data: T): T {
   const copy = { ...data };
 
   delete copy.photoUrl;
   delete copy.photoPublicId;
 
-  // Tampoco se aceptan operadores de MongoDB ("$set") ni rutas ("a.b").
   for (const key of Object.keys(copy)) {
     if (key.startsWith("$") || key.includes(".")) {
       delete copy[key as keyof T];
@@ -36,8 +32,6 @@ function warnIfDeleteFails(error: unknown): void {
   console.error("No se pudo eliminar la imagen de Cloudinary:", error);
 }
 
-// La ubicación se guarda completa (latitud y longitud) o se borra completa.
-// Si el pedido no menciona ni lat ni lng, no se toca.
 function validateLocation(data: Partial<Client>): void {
   if (!("lat" in data) && !("lng" in data)) return;
 
@@ -49,8 +43,6 @@ function validateLocation(data: Partial<Client>): void {
   }
 }
 
-// Envases y dispensers que se le cargan al cliente y el stock al que van
-// (los que se entregan vienen vacíos).
 const EMPTY_SKU_OF_CONTAINER = {
   containers12L: "VA-12",
   containers20L: "VA-20",
@@ -62,8 +54,6 @@ type ContainerCounts = Partial<
   Record<keyof typeof EMPTY_SKU_OF_CONTAINER, number>
 >;
 
-// Suma al stock de vacíos los envases que se cargaron de más en el cliente.
-// Si la cantidad baja no se resta nada: devolver envases es otro movimiento.
 async function addContainersToEmptyStock(
   clientId: string,
   clientName: string,
@@ -201,8 +191,6 @@ const clientUseCases = {
     });
   },
 
-  // Sube (o reemplaza) la foto de la casa. Primero se sube la nueva: si algo
-  // falla, la anterior se conserva.
   changePhoto: async (id: string, buffer: Buffer): Promise<ClientDocument> => {
     const client = await clientsServices.getByIdWithPhoto(id);
 
@@ -224,7 +212,6 @@ const clientUseCases = {
         photoPublicId: upload.publicId,
       });
     } catch (error) {
-      // No dejamos la imagen nueva huérfana en Cloudinary.
       await cloudinaryServices
         .removeImage(upload.publicId)
         .catch(warnIfDeleteFails);
@@ -288,7 +275,6 @@ const clientUseCases = {
       throw new Error("CLIENTE-NOT-FOUND");
     }
 
-    // Primero el cliente: si Cloudinary falla, sólo queda una imagen suelta.
     if (publicId) {
       await cloudinaryServices
         .removeImage(publicId)

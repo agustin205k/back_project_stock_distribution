@@ -14,7 +14,6 @@ export type SupplierPaymentInput = Pick<
 >;
 
 export const supplierAccountUseCases = {
-  /** Comprado, pagado y saldo del proveedor, con sus últimos movimientos. */
   async getAccount(id: string) {
     const supplier = await supplierUseCases.getById(id);
     const [totals, movements] = await Promise.all([
@@ -28,7 +27,6 @@ export const supplierAccountUseCases = {
     };
   },
 
-  /** Igual que los gastos: el efectivo sale de la caja, así que tiene que estar abierta. */
   async registerPayment(id: string, payment: SupplierPaymentInput, recordedBy: string) {
     await supplierUseCases.getById(id);
     if (

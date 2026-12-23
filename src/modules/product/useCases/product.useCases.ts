@@ -3,7 +3,6 @@ import { type Product, type ProductDocument } from "../models/product.model";
 import { productsServices } from "../services/product.service";
 import { cloudinaryServices } from "../../../shared/services/cloudinary.service";
 
-// Mínimo que necesitamos del archivo subido (evita acoplar los useCases a Express).
 type ImageToUpload = { buffer: Buffer };
 
 const productUseCases = {
@@ -11,8 +10,6 @@ const productUseCases = {
     product: Product,
     image?: ImageToUpload,
   ): Promise<ProductDocument> => {
-    // Un asset vacío no es un asset: se descarta para que no truene el
-    // enum del modelo (el front lo manda sólo cuando hay valor).
     if ((product.asset as string | undefined) === "") {
       delete product.asset;
     }
@@ -29,7 +26,6 @@ const productUseCases = {
       return await productsServices.create(product);
     }
 
-    // Primero la imagen: si falla, no se crea nada.
     const upload = await cloudinaryServices.uploadImage(image.buffer);
 
     try {
@@ -39,7 +35,6 @@ const productUseCases = {
         imagePublicId: upload.publicId,
       });
     } catch (error) {
-      // Si falla el alta en MongoDB, no dejamos la imagen huérfana.
       await cloudinaryServices
         .removeImage(upload.publicId)
         .catch(() => undefined);
@@ -73,8 +68,6 @@ const productUseCases = {
 
     const previousPublicId = foundProduct.imagePublicId;
 
-    // Con imagen nueva: primero subir (si falla, se conserva la anterior),
-    // luego guardar y recién entonces eliminar la anterior.
     if (image) {
       const upload = await cloudinaryServices.uploadImage(image.buffer);
 
@@ -104,8 +97,6 @@ const productUseCases = {
         await cloudinaryServices
           .removeImage(previousPublicId)
           .catch((error) => {
-            // La imagen nueva ya quedó guardada: un fallo al borrar la
-            // anterior sólo deja una huérfana en Cloudinary (no rompe datos).
             console.warn(
               "No se pudo eliminar la imagen anterior de Cloudinary:",
               previousPublicId,
@@ -117,7 +108,6 @@ const productUseCases = {
       return updatedProduct;
     }
 
-    // Quitar sólo la fotografía (flag en el body del PATCH).
     if (removeImage && previousPublicId) {
       if (Object.keys(product).length) {
         await productsServices.update(id, product);
@@ -200,8 +190,6 @@ const productUseCases = {
 
     const publicId = foundProduct.imagePublicId;
 
-    // Primero el documento: si Cloudinary falla, sólo queda una imagen
-    // huérfana en la nube; el producto y sus datos quedan consistentes.
     const deletedProduct = await productsServices.deleteById(id);
 
     if (!deletedProduct) {

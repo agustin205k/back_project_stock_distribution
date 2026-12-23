@@ -18,7 +18,6 @@ export interface CreatePurchaseInput {
   notes?: string;
 }
 
-/** Busca el producto comprado. Devuelve null si el artículo no existe. */
 function findArticle({ article }: PurchaseItemInput) {
   return productsServices.getById(article);
 }
@@ -34,9 +33,6 @@ export const purchaseUseCases = {
     return purchase;
   },
 
-  /**
-   * Registra la compra y carga el total en la cuenta corriente del proveedor. Todo junto o nada.
-   */
   async create({ supplier: supplierId, items, invoiceNumber, notes }: CreatePurchaseInput, recordedBy: string) {
     if (hasRepeatedArticles(items)) {
       throw new BadRequestError('Hay un artículo repetido en la compra');
@@ -47,7 +43,6 @@ export const purchaseUseCases = {
     }
 
     return purchaseService.inTransaction(async () => {
-      // En serie: MongoDB no admite operaciones en paralelo dentro de una transacción.
       const purchased: PurchaseItem[] = [];
       for (const { articleType, article, quantity, unitCostCents } of items) {
         const item = { articleType, article, quantity, unitCostCents };

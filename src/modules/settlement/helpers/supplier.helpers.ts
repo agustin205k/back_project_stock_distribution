@@ -10,7 +10,6 @@ const EDITABLE_FIELDS = [
   'isActive',
 ] as const satisfies ReadonlyArray<keyof SupplierData>;
 
-/** Se queda solo con los campos editables del proveedor. */
 export function pickSupplierFields(body: Record<string, unknown>): Partial<SupplierData> {
   const data: Record<string, unknown> = {};
   for (const field of EDITABLE_FIELDS) {

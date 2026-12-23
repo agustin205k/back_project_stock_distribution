@@ -36,9 +36,6 @@ const MESSAGES_400: Record<string, string> = {
   "REVISION-INVALIDA": "La revisión del reparto no es válida",
 };
 
-// Errores de negocio: código interno -> respuesta HTTP (mismo patrón que
-// movimientoCuenta.controller.ts, con el campo `message`). Los conflictos
-// devuelven `reparto` para que el dispositivo adopte lo guardado.
 function respondError(res: Response, error: unknown, message: string): void {
   if (error instanceof DeliveryWithDocumentError) {
     const conflicts: Record<string, string> = {
@@ -88,7 +85,6 @@ function respondError(res: Response, error: unknown, message: string): void {
 }
 
 const deliveryControllers = {
-  // GET /repartos/activo — reparto activo o null.
   getActive: async (_req: Request, res: Response): Promise<void> => {
     try {
       const delivery = await deliveryUseCases.getActive();
@@ -99,8 +95,6 @@ const deliveryControllers = {
     }
   },
 
-  // POST /deliveries — crea el reparto activo. 201 = creado; 200 +
-  // yaAplicado = misma clave y mismos datos; 409 = conflicto.
   create: async (req: Request, res: Response): Promise<void> => {
     try {
       const user = userOf(res);
@@ -130,7 +124,6 @@ const deliveryControllers = {
     }
   },
 
-  // PATCH /repartos/:id — guarda el estado del reparto activo.
   save: async (req: Request, res: Response): Promise<void> => {
     try {
       userOf(res);
@@ -154,8 +147,6 @@ const deliveryControllers = {
     }
   },
 
-  // POST /repartos/:id/finalizar — cierra el reparto. 200 con
-  // yaAplicado indica si ya estaba finalizado con el mismo contenido.
   finish: async (req: Request, res: Response): Promise<void> => {
     try {
       userOf(res);
@@ -183,8 +174,6 @@ const deliveryControllers = {
     }
   },
 
-  // GET /deliveries?... — cierres históricos con la forma del historial
-  // local.
   listClosings: async (req: Request, res: Response): Promise<void> => {
     try {
       const { dateFrom, dateTo, day, limit } = req.query as {

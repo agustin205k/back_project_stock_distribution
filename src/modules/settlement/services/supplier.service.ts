@@ -15,7 +15,6 @@ export const supplierService = {
   list: () => SupplierModel.find().sort({ name: 1 }),
   findById: (id: string) => SupplierModel.findById(id),
 
-  /** Busca por nombre sin distinguir mayúsculas, excluyendo `excludeId`. */
   findByName: (name: string, excludeId?: string) =>
     SupplierModel.findOne({
       name: name.trim(),

@@ -33,8 +33,6 @@ const clientsServices = {
     return await ClientModel.findById(id);
   },
 
-  // Igual que getById, pero trae también el publicId de la foto (que
-  // normalmente no se devuelve).
   getByIdWithPhoto: async (id: string): Promise<ClientDocument | null> => {
     return await ClientModel.findById(id).select("+photoPublicId");
   },
@@ -65,8 +63,6 @@ const clientsServices = {
     return await ClientModel.findByIdAndDelete(id);
   },
 
-  // Suma lo que se llevó lleno y resta lo que devolvió vacío. No baja de cero:
-  // la ficha puede tener menos envases que los que el cliente tenía de verdad.
   exchangeContainers: async (
     id: string,
     difference: Record<

@@ -12,7 +12,6 @@ supplierRouter.use(authMiddleware, roleMiddleware('admin'));
 
 const idParam = param('id').isMongoId().withMessage('Id inválido');
 
-/** Validaciones de los campos opcionales, compartidas entre alta y edición. */
 const optionalFieldValidators = [
   body('contactName').optional().isString().trim().withMessage('Contacto inválido'),
   body('phone').optional().isString().trim().withMessage('Teléfono inválido'),
@@ -47,8 +46,6 @@ supplierRouter.patch(
   validate,
   supplierController.update,
 );
-
-// ---------- Cuenta corriente ----------
 
 supplierRouter.get('/:id/account', idParam, validate, supplierController.getAccount);
 

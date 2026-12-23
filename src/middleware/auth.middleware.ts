@@ -3,7 +3,6 @@ import jwt from "jsonwebtoken";
 
 const authMiddleware: RequestHandler = (req, res, next) => {
   try {
-    // Buscamos el encabezado Authorization
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -13,10 +12,8 @@ const authMiddleware: RequestHandler = (req, res, next) => {
       return;
     }
 
-    // Extraemos el token
     const token = authHeader.split(" ")[1];
 
-    // Obtenemos la clave secreta
     const jwtKey = process.env.JWT_KEY;
 
     if (!jwtKey) {
@@ -26,7 +23,6 @@ const authMiddleware: RequestHandler = (req, res, next) => {
       return;
     }
 
-    // Verificamos que el token sea válido
     const user = jwt.verify(token, jwtKey);
 
     if (typeof user === "string") {
@@ -36,7 +32,6 @@ const authMiddleware: RequestHandler = (req, res, next) => {
       return;
     }
 
-    // Guardamos los datos del usuario para las siguientes funciones
     res.locals.user = {
       id: user.id,
       role: user.role,

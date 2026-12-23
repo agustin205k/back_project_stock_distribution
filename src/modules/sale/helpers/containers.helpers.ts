@@ -1,6 +1,5 @@
 import type { Product } from "../../product/models/product.model";
 
-/** Envases retornables, con el nombre que tienen en la ficha del cliente. */
 const CONTAINER_FIELDS = [
   "sodaContainers",
   "containers12L",
@@ -16,13 +15,11 @@ const FIELD_OF_ASSET: Record<string, ReturnableContainer> = {
   bidon20: "containers20L",
 };
 
-/** Envase que usa un producto, o null si no lleva (agua chica, dispenser). */
 function containerOf(
   product: Pick<Product, "name" | "asset">,
 ): ReturnableContainer | null {
   if (product.asset) return FIELD_OF_ASSET[product.asset] ?? null;
 
-  // Sin dibujo elegido se deduce del nombre, igual que hace el front.
   const name = product.name.toLowerCase();
 
   if (/dispenser/.test(name)) return null;
@@ -33,7 +30,6 @@ function containerOf(
   return null;
 }
 
-/** Valida los envases devueltos. undefined: el que cargó la venta no lo informó. */
 function parseReturned(value: unknown): ContainerCount | undefined {
   if (value === undefined || value === null) return undefined;
 

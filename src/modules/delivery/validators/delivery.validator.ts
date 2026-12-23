@@ -4,7 +4,6 @@ import {
   DELIVERY_STAGES,
 } from "../models/delivery.model";
 
-// Estructura de los items del reparto (productos y cantidades).
 const validateDeliveryItems = (campo: string) => [
   body(campo)
     .isArray({ min: 1, max: 200 })

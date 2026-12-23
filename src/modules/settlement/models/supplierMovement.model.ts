@@ -1,7 +1,6 @@
 import { Schema, model, type InferSchemaType, Types } from 'mongoose';
 import { PaymentMethod } from '../../../shared/enums/paymentMethod.enum';
 
-/** Movimiento de la cuenta corriente: 'cargo' es lo que se le debe, 'pago' lo que se le pagó. */
 const supplierMovementSchema = new Schema(
   {
     supplier: { type: Types.ObjectId, ref: 'Supplier', required: true },

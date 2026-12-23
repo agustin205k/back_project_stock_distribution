@@ -22,7 +22,6 @@ export const supplierMovementService = {
       .sort({ date: -1, _id: -1 })
       .limit(200),
 
-  /** Pagos en efectivo del período. */
   async cashPaymentsCentsBetween(from: Date, to: Date) {
     const [result] = await SupplierMovementModel.aggregate<{ total: number }>([
       {
@@ -37,10 +36,8 @@ export const supplierMovementService = {
     return result?.total ?? 0;
   },
 
-  /** Total de cargos y de pagos, sumado en la base sobre todos los movimientos. */
   totalsBySupplier: (supplier: string) =>
     SupplierMovementModel.aggregate<MovementTotal>([
-      // aggregate no convierte el id a ObjectId como sí lo hace find.
       { $match: { supplier: new Types.ObjectId(supplier) } },
       { $group: { _id: '$type', totalCents: { $sum: '$amountCents' } } },
       { $project: { _id: 0, type: '$_id', totalCents: 1 } },

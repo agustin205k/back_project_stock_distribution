@@ -38,11 +38,8 @@ interface Sale {
   initialPayment: number;
   debtReference?: string;
   requestId?: string;
-  // Alias al que se transfirió (sólo si se pagó por transferencia).
   transferAlias?: string;
-  // Envases vacíos que devolvió el cliente en esta compra.
   returnedContainers?: ContainerCount;
-  // Número de boleta. Las ventas anteriores a este campo no lo tienen.
   receiptNumber?: number;
 }
 
@@ -157,8 +154,6 @@ const saleSchema = new Schema<Sale>(
       ),
     },
     receiptNumber: { type: Number, min: 1 },
-    // Clave de idempotencia: el frontend la genera por intento de guardado.
-    // Si se reenvía la misma solicitud, se devuelve la venta ya creada.
     requestId: {
       type: String,
       trim: true,
@@ -169,15 +164,10 @@ const saleSchema = new Schema<Sale>(
   { timestamps: true },
 );
 
-// Un cliente puede tener más de una visita en el mismo reparto
-// (corrección de una visita pendiente o una compra adicional).
-// La unicidad ya no la garantiza el índice: la controla el caso de uso.
 saleSchema.index({ clientId: 1, date: 1, deliverySignature: 1 });
 
-// Evita que el mismo intento de guardado cree dos ventas.
 saleSchema.index({ requestId: 1 }, { unique: true, sparse: true });
 
-// Dos ventas nunca comparten número de boleta.
 saleSchema.index({ receiptNumber: 1 }, { unique: true, sparse: true });
 
 type SaleDocument = HydratedDocument<Sale>;
