@@ -28,11 +28,29 @@ const accountLimit = rateLimit({
   message: "Demasiados intentos. Probá de nuevo en unos minutos.",
 });
 
-// Inicio de sesión
+const deliveryLimit = rateLimit({
+  name: "delivery-access",
+  limit: 20,
+  windowMs: 15 * 60 * 1000,
+  message: "Demasiados intentos. Probá de nuevo en unos minutos.",
+});
+
+// Email y contraseña: el primer paso para entrar a administración
 userRouter.post("/login", loginLimit, userController.login);
 
-// Entrar a la administración con el código de seguridad
-userRouter.post("/admin-access", authMiddleware, userController.enterAdmin);
+// Entrar a la administración: email, contraseña y código de seguridad
+userRouter.post("/admin-access", adminCodeLimit, userController.enterAdmin);
+
+// Enlace de un solo uso para habilitar un celular de reparto
+userRouter.post(
+  "/delivery-link",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.createDeliveryLink,
+);
+
+// Abrir ese enlace: el reparto entra sin email, contraseña ni código
+userRouter.post("/delivery-access", deliveryLimit, userController.enterDelivery);
 
 // Elegir o cambiar ese código, confirmando con la contraseña de la cuenta
 userRouter.post(

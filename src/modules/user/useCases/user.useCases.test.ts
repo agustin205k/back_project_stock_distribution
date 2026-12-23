@@ -9,6 +9,7 @@ import { roleMiddleware } from "../../../middleware/role.middleware";
 import { authMiddleware } from "../../../middleware/auth.middleware";
 import type { UserDocument } from "../models/user.model";
 import { userRouter } from "../routes/user.router";
+import { deliveryLinkService } from "../services/deliveryLink.service";
 import { usersServices } from "../services/user.service";
 import { RateLimitHit } from "../../../config/rateLimitStore.config";
 
@@ -57,8 +58,25 @@ async function login(): Promise<string> {
   return data.token;
 }
 
+// Los tres datos que pide administración.
+const adminAccess = (code: unknown, changes: object = {}) =>
+  call("/users/admin-access", "", {
+    email: account.email,
+    password: PASSWORD,
+    code,
+    ...changes,
+  });
+
+const links = new Map<string, Date>();
+
 beforeEach(async () => {
   attempts = 0;
+  links.clear();
+  mock.method(usersServices, "findAccount", async () => account);
+  mock.method(deliveryLinkService, "create", async (hash: string, until: Date) => {
+    links.set(hash, until);
+  });
+  mock.method(deliveryLinkService, "use", async (hash: string) => links.delete(hash));
   process.env.JWT_KEY = "clave-solo-para-tests";
   mock.method(usersServices, "findAccountByEmail", async (email: string) =>
     email === account.email ? account : null,
@@ -112,10 +130,7 @@ test("al iniciar sesión no se entra como administrador", async () => {
 });
 
 test("el código correcto habilita la administración", async () => {
-  const token = await login();
-  const { status, data } = await call("/users/admin-access", token, {
-    code: CODE,
-  });
+  const { status, data } = await adminAccess(CODE);
 
   assert.equal(status, 200);
   assert.equal(data.user.role, "admin");
@@ -128,41 +143,70 @@ test("el celular queda habilitado un año y la administración, 8 horas", async 
     return (exp - iat) / 3600;
   };
   const token = await login();
-  const { data } = await call("/users/admin-access", token, { code: CODE });
+  const { data } = await adminAccess(CODE);
 
   assert.equal(hours(token), 365 * 24);
   assert.equal(hours(data.token), 8);
 });
 
 test("un código incorrecto no da token", async () => {
-  const token = await login();
-  const { status, data } = await call("/users/admin-access", token, {
-    code: "incorrecto",
-  });
+  const { status, data } = await adminAccess("incorrecto");
 
   assert.equal(status, 403);
   assert.equal(data.token, undefined);
 });
 
 test("después de 5 errores no acepta ni el código correcto", async () => {
-  const token = await login();
-
   for (let i = 0; i < 5; i++) {
-    await call("/users/admin-access", token, { code: "incorrecto" });
+    await adminAccess("incorrecto");
   }
 
-  const { status } = await call("/users/admin-access", token, { code: CODE });
+  const { status } = await adminAccess(CODE);
   assert.equal(status, 429);
 });
 
-test("pide sesión iniciada y un código de texto", async () => {
+test("con el código solo no se entra, ni desde un celular habilitado", async () => {
+  const token = await login();
+
   assert.equal(
-    (await call("/users/admin-access", "", { code: CODE })).status,
-    401,
+    (await call("/users/admin-access", token, { code: CODE })).status,
+    400,
+  );
+  assert.equal((await adminAccess(CODE, { password: "Incorrecta1" })).status, 401);
+  assert.equal((await adminAccess(CODE, { email: "otro@prueba.test" })).status, 401);
+  assert.equal((await adminAccess({ $ne: "" })).status, 400);
+});
+
+test("el enlace de reparto habilita un celular sin datos y una sola vez", async () => {
+  const { data: admin } = await adminAccess(CODE);
+  const { status, data } = await call("/users/delivery-link", admin.token, {});
+
+  assert.equal(status, 201);
+  assert.ok(!links.has(data.key));
+
+  const first = await call("/users/delivery-access", "", { key: data.key });
+
+  assert.equal(first.status, 200);
+  assert.equal(first.data.user.role, "employee");
+  assert.equal((await call("/admin", first.data.token)).status, 403);
+  assert.equal(
+    (await call("/users/delivery-access", "", { key: data.key })).status,
+    403,
+  );
+});
+
+test("reparto no puede crear enlaces y uno inventado no sirve", async () => {
+  assert.equal(
+    (await call("/users/delivery-link", await login(), {})).status,
+    403,
+  );
+  assert.equal((await call("/users/delivery-link", "", {})).status, 401);
+  assert.equal(
+    (await call("/users/delivery-access", "", { key: "inventada" })).status,
+    403,
   );
   assert.equal(
-    (await call("/users/admin-access", await login(), { code: { $ne: "" } }))
-      .status,
+    (await call("/users/delivery-access", "", { key: { $ne: "" } })).status,
     400,
   );
 });
@@ -170,9 +214,7 @@ test("pide sesión iniciada y un código de texto", async () => {
 test("sin código elegido nadie entra, aunque haya uno en el servidor", async () => {
   account.adminCodeHash = undefined;
   process.env.ADMIN_CODE = "cualquiera";
-  const { status } = await call("/users/admin-access", await login(), {
-    code: "cualquiera",
-  });
+  const { status } = await adminAccess("cualquiera");
 
   assert.equal(status, 503);
 });
@@ -183,7 +225,7 @@ test("el administrador elige el código y el anterior deja de servir", async () 
   const change = (password: string, code: string) =>
     call("/users/admin-code", token, { password, code });
   const enter = async (code: string) =>
-    (await call("/users/admin-access", token, { code })).status;
+    (await adminAccess(code)).status;
 
   assert.equal((await change(PASSWORD, "elegido-1")).status, 200);
   assert.equal(await enter("elegido-1"), 200);
@@ -207,7 +249,7 @@ test("no cambia el código sin la contraseña, sin sesión o si es muy corto", a
 });
 
 async function enterAdmin(): Promise<string> {
-  const { data } = await call("/users/admin-access", await login(), { code: CODE });
+  const { data } = await adminAccess(CODE);
 
   return data.token;
 }
