@@ -7,6 +7,9 @@ import {
 } from "../helpers/adminCode.helpers";
 import { userUseCases } from "../useCases/user.useCases";
 
+const PASSWORD_RULES =
+  "La contraseña tiene que tener de 8 a 20 caracteres, con una mayúscula, una minúscula y un número";
+
 const userController = {
   login: async (req: Request, res: Response): Promise<void> => {
     const { email, password } = (req.body ?? {}) as Record<string, unknown>;
@@ -117,6 +120,55 @@ const userController = {
     }
   },
 
+  createCredentials: async (req: Request, res: Response): Promise<void> => {
+    const { key, email, password } = (req.body ?? {}) as Record<string, unknown>;
+
+    if (
+      typeof key !== "string" ||
+      typeof email !== "string" ||
+      typeof password !== "string"
+    ) {
+      res.status(400).json({ message: "Los datos no son válidos" });
+      return;
+    }
+
+    const newEmail = email.trim().toLowerCase();
+
+    if (!isValidEmail(newEmail)) {
+      res.status(400).json({ message: "El email no es válido" });
+      return;
+    }
+
+    if (!isValidPassword(password)) {
+      res.status(400).json({ message: PASSWORD_RULES });
+      return;
+    }
+
+    try {
+      await userUseCases.createCredentials(key, newEmail, password);
+      res.status(200).json({ message: "Cuenta lista" });
+    } catch (error) {
+      if (error instanceof Error && error.message === "INVALID-KEY") {
+        res.status(403).json({ message: "El enlace no es válido o ya se usó" });
+        return;
+      }
+
+      if (error instanceof Error && error.message === "NOT-ONE-ACCOUNT") {
+        res.status(409).json({
+          message: "Tiene que haber una sola cuenta de administrador en la base",
+        });
+        return;
+      }
+
+      if (isDuplicateError(error)) {
+        res.status(409).json({ message: "Ya hay otra cuenta con ese email" });
+        return;
+      }
+
+      res.status(500).json({ message: "Error al guardar la cuenta" });
+    }
+  },
+
   changeAccount: async (req: Request, res: Response): Promise<void> => {
     const { password, email, newPassword } = (req.body ?? {}) as Record<
       string,
@@ -147,8 +199,7 @@ const userController = {
 
     if (changes.newPassword && !isValidPassword(changes.newPassword)) {
       res.status(400).json({
-        message:
-          "La contraseña tiene que tener de 8 a 20 caracteres, con una mayúscula, una minúscula y un número",
+        message: PASSWORD_RULES,
       });
       return;
     }
