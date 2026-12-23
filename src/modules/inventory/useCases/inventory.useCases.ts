@@ -186,8 +186,6 @@ async function resolveCompensating(
     throw new Error("COMPENSA-INVALIDA");
   }
 
-  // Dos envíos a la vez chocan al actualizar los saldos: la transacción del
-  // segundo se repite y acá ya encuentra la compensación del primero.
   if (await stockMovementServices.isCompensated(original.id, session)) {
     throw new Error("COMPENSA-REPETIDA");
   }
@@ -279,9 +277,6 @@ async function clientReceptionFlow(
 ): Promise<RegisterResult> {
   const clientId = data.clientId as string;
 
-  // El mapa se elige por tipo: recepcion-vacio sólo toca contadores de
-  // envases (VA-*), devolucion-dispenser sólo contadores de dispensers
-  // (DSP-*). Nunca se pisan entre sí.
   const campo =
     data.type === "devolucion-dispenser"
       ? DISPENSER_FIELD_OF_DSP[data.sku]
@@ -366,7 +361,6 @@ const inventoryUseCases = {
       }
     }
 
-    // Fuera de la transacción: en una base nueva todavía no existen los saldos.
     await stockBalanceServices.getOrCreate();
 
     try {

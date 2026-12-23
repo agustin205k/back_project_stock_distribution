@@ -15,8 +15,6 @@ import type { Role } from "../../user/models/user.model";
 
 type CurrentUser = { id: string; role: Role; email?: string };
 
-// Etapas que se pueden guardar en un reparto activo. "finalizado" sólo se
-// alcanza con finalizar().
 const ACTIVE_STAGES: DeliveryStage[] = [
   "salida",
   "visitas",
@@ -24,7 +22,6 @@ const ACTIVE_STAGES: DeliveryStage[] = [
   "reporte",
 ];
 
-// Cierres históricos por consulta (GET /deliveries).
 const DEFAULT_CLOSINGS_LIMIT = 100;
 const MAX_CLOSINGS_LIMIT = 1000;
 
@@ -59,9 +56,6 @@ type DeliveryResult = {
   alreadyApplied: boolean;
 };
 
-// Registro de cierre con la MISMA forma que el frontend guardaba en
-// localStorage (`agua-y-soda-deliveries`), para que Inventario e
-// HistorialCliente lo consuman sin cambiar su lectura.
 type ClosingRecord = {
   id: string;
   date: string;
@@ -75,8 +69,6 @@ type ClosingRecord = {
   differenceDetail: string;
 };
 
-// Errores con el reparto asociado: la respuesta HTTP lo devuelve para que
-// el cliente adopte lo que realmente quedó guardado.
 class DeliveryWithDocumentError extends Error {
   readonly delivery: DeliveryDocument | null;
 
@@ -139,8 +131,6 @@ function validateItems(items: unknown): asserts items is DeliveryItem[] {
       throw new Error("ITEMS-INVALIDOS");
     }
 
-    // Un mismo producto no puede repetirse: la firma del reparto
-    // (`productId:salida`) lo supone único.
     if (seen.has(item.productId)) {
       throw new Error("ITEMS-INVALIDOS");
     }
@@ -149,8 +139,6 @@ function validateItems(items: unknown): asserts items is DeliveryItem[] {
   }
 }
 
-// Regla que ya aplica la pantalla: los llenos que vuelven no pueden
-// superar los que salieron.
 function validateReturnedFull(items: DeliveryItem[]): void {
   if (items.some((item) => item.returnedFull > item.outgoing)) {
     throw new Error("VUELTA-SUPERA-SALIDA");
@@ -198,8 +186,6 @@ function validateClosing(data: FinishDeliveryData): void {
     throw new Error("DIFERENCIAS-INVALIDAS");
   }
 
-  // Regla que ya aplica la pantalla: con diferencias, motivo y detalle
-  // son obligatorios.
   if (
     data.hasDifferences &&
     (typeof data.differenceReason !== "string" ||
@@ -215,8 +201,6 @@ function optional(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-// Representación estable del contenido de un cierre para comparar un
-// reintento con lo ya guardado (ignora fechas de creación).
 function closingSignature(closing: {
   items: ClosingItem[];
   saleTotal: number;
@@ -299,11 +283,6 @@ function toClosingRecord(delivery: DeliveryDocument): ClosingRecord {
 }
 
 const deliveryUseCases = {
-  // Crea el reparto activo. Idempotente por `claveUnica`:
-  // - misma clave y misma fecha/día → devuelve el existente (yaAplicado);
-  // - misma clave con otra fecha/día → conflicto;
-  // - clave nueva pero ya hay un reparto activo → REPARTO-ACTIVO-EXISTENTE
-  //   (con el activo, para que el dispositivo lo adopte).
   create: async (
     data: CreateDeliveryData,
     user: CurrentUser,
@@ -355,8 +334,6 @@ const deliveryUseCases = {
 
       return { delivery, alreadyApplied: false };
     } catch (error) {
-      // Dos envíos simultáneos cruzaron las guardas: el índice único
-      // (claveUnica o único activo) frenó el segundo. Se reconsulta.
       if (isDuplicateError(error)) {
         const mismaClave =
           await deliveryServices.findByUniqueKey(uniqueKey);
@@ -379,12 +356,10 @@ const deliveryUseCases = {
     }
   },
 
-  // Reparto activo (o null si no hay).
   getActive: async (): Promise<DeliveryDocument | null> => {
     return await deliveryServices.findActive();
   },
 
-  // Guarda el estado del reparto activo con control de revisión.
   save: async (
     id: string,
     data: SaveDeliveryData,
@@ -416,7 +391,6 @@ const deliveryUseCases = {
     });
 
     if (!saved) {
-      // Otro dispositivo guardó antes (o se cerró en el medio).
       const current = await deliveryServices.findById(id);
 
       throw new DeliveryWithDocumentError(
@@ -430,9 +404,6 @@ const deliveryUseCases = {
     return saved;
   },
 
-  // Finaliza el reparto y guarda su cierre. Idempotente: si ya estaba
-  // finalizado con el mismo contenido devuelve yaAplicado; con contenido
-  // distinto es un conflicto (no se crea ni se pisa nada).
   finish: async (
     id: string,
     data: FinishDeliveryData,
@@ -493,7 +464,6 @@ const deliveryUseCases = {
     );
 
     if (!finished) {
-      // Otro envío lo cerró en el medio: se compara con lo guardado.
       const current = await deliveryServices.findById(id);
 
       if (current?.status === "finalizado") {
@@ -506,15 +476,12 @@ const deliveryUseCases = {
     return { delivery: finished, alreadyApplied: false };
   },
 
-  // Cierres históricos con la forma del historial local.
   listClosings: async (filter: {
     dateFrom?: string;
     dateTo?: string;
     day?: DeliveryDay;
     limit?: number;
   }): Promise<{ closings: ClosingRecord[]; quantity: number }> => {
-    // Siempre acotado: sin `limit` se devuelven los 100 más recientes (el
-    // orden es de más reciente a más antiguo); el máximo es 1000.
     const requestedLimit = Number(filter.limit);
     const limit = Number.isInteger(requestedLimit)
       ? Math.min(Math.max(requestedLimit, 1), MAX_CLOSINGS_LIMIT)

@@ -7,7 +7,6 @@ import { storeController } from '../controllers/store.controller';
 
 const storeRouter = Router();
 
-// Es pública: sin un límite, cualquiera podría llenar la lista de pedidos.
 const orderLimit = rateLimit({
   name: 'store-order',
   limit: 10,
@@ -41,7 +40,6 @@ storeRouter.post(
     .withMessage('Longitud inválida')
     .toFloat(),
   body('note').optional().isString().trim().isLength({ max: 200 }).withMessage('Nota inválida'),
-  // Fiado no: es solo para clientes con cuenta corriente.
   body('paymentMethod')
     .isIn([PaymentMethod.EFECTIVO, PaymentMethod.TRANSFERENCIA])
     .withMessage('Medio de pago inválido'),

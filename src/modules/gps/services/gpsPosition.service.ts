@@ -22,8 +22,6 @@ const gpsPositionServices = {
     });
   },
 
-  // Las últimas `limite` posiciones del reparto, de la más vieja a la más
-  // nueva (el orden en que se dibuja el recorrido).
   latestOfDelivery: async (
     uniqueKey: string,
     limit: number,

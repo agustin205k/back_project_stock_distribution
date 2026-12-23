@@ -12,8 +12,6 @@ export const CODE_WINDOW_MS = 15 * 60 * 1000;
 
 export const DELIVERY_LINK_MS = 24 * 60 * 60 * 1000;
 
-// El celular se habilita una sola vez con el enlace de reparto y el repartidor
-// no vuelve a ingresar. Para cerrar todos los celulares a la vez se cambia JWT_KEY.
 const SESSION_DURATION = { employee: "365d", admin: "8h" } as const;
 
 const hashKey = (key: string) =>
@@ -24,8 +22,6 @@ type Session = {
   user: { id: string; name: string; email: string; role: Role };
 };
 
-// El rol de la sesión no sale de la base: es "employee" al iniciar sesión y
-// "admin" sólo después de ingresar el código.
 function createSession(user: UserDocument, role: Role): Session {
   const jwtKey = process.env.JWT_KEY;
 
@@ -61,14 +57,9 @@ async function checkCredentials(
 }
 
 const userUseCases = {
-  /** Primer paso para entrar a administración: email y contraseña. */
   login: async (email: string, password: string): Promise<Session> =>
     createSession(await checkCredentials(email, password), "employee"),
 
-  /**
-   * Abre la sesión de administrador. Pide los tres datos juntos: con el código
-   * solo no se entra desde un celular de reparto.
-   */
   enterAdmin: async (
     email: string,
     password: string,
@@ -98,7 +89,6 @@ const userUseCases = {
     return createSession(user, "admin");
   },
 
-  /** Crea un enlace de un solo uso para habilitar un celular de reparto. */
   createDeliveryLink: async (): Promise<{ key: string; expiresAt: Date }> => {
     const key = randomBytes(24).toString("base64url");
     const expiresAt = new Date(Date.now() + DELIVERY_LINK_MS);
@@ -108,7 +98,6 @@ const userUseCases = {
     return { key, expiresAt };
   },
 
-  /** Sesión de reparto para el celular que abre el enlace. */
   enterDelivery: async (key: string): Promise<Session> => {
     const user = await usersServices.findAccount();
 
@@ -123,10 +112,6 @@ const userUseCases = {
     return createSession(user, "employee");
   },
 
-  /**
-   * El administrador elige el código. Se confirma con la contraseña de la
-   * cuenta, que el repartidor no tiene: sirve también si se olvidó el código.
-   */
   changeAdminCode: async (
     userId: string,
     password: string,
@@ -141,7 +126,6 @@ const userUseCases = {
     await usersServices.saveAdminCode(userId, await bcrypt.hash(code, 10));
   },
 
-  /** Primera vez: el administrador elige sus datos con el enlace de un solo uso. */
   createCredentials: async (
     key: string,
     email: string,
@@ -161,7 +145,6 @@ const userUseCases = {
     }
   },
 
-  /** Cambia el email o la contraseña de la cuenta. Devuelve el email que queda. */
   changeAccount: async (
     userId: string,
     password: string,

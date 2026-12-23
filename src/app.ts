@@ -20,7 +20,6 @@ import { settlementRouter } from './modules/settlement/routes/settlement.router'
 
 const app = express();
 
-// Detrás del proxy de Vercel: req.ip es la IP real del cliente.
 app.set('trust proxy', 1);
 
 const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173,http://localhost:5174')
@@ -35,7 +34,6 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-// Asegura la conexión a la base antes de atender cada petición (se reutiliza).
 app.use(async (_req: Request, _res: Response, next: NextFunction) => {
   try {
     await connectDb();
@@ -62,6 +60,5 @@ app.use('/transfer-aliases', transferAliasRouter);
 
 app.use(errorHandler);
 
-// Vercel detecta este archivo (src/app.ts) y usa la app exportada por defecto.
 export { app };
 export default app;

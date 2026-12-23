@@ -5,7 +5,6 @@ const deliveryLinkService = {
     await DeliveryLinkModel.create({ keyHash, expiresAt });
   },
 
-  /** Usa el enlace y lo borra en una sola operación: vale una sola vez. */
   use: async (keyHash: string): Promise<boolean> => {
     const link = await DeliveryLinkModel.findOneAndDelete({
       keyHash,

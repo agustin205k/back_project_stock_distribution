@@ -3,18 +3,10 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-// Dentro de connection.transaction() cada operación usa la sesión sin pasarla a mano.
 mongoose.set('transactionAsyncLocalStorage', true);
 
 let connecting: Promise<typeof mongoose> | null = null;
 
-/**
- * Conecta a MongoDB una sola vez y reutiliza la conexión.
- *
- * En Vercel cada instancia atiende muchas peticiones: la conexión se abre en la
- * primera y las siguientes la reutilizan. Si falla, se lanza el error (no se
- * cierra el proceso) y la próxima petición vuelve a intentar.
- */
 async function connectDb() {
   if (mongoose.connection.readyState === 1) {
     return mongoose;

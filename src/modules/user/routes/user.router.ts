@@ -35,13 +35,10 @@ const deliveryLimit = rateLimit({
   message: "Demasiados intentos. Probá de nuevo en unos minutos.",
 });
 
-// Email y contraseña: el primer paso para entrar a administración
 userRouter.post("/login", loginLimit, userController.login);
 
-// Entrar a la administración: email, contraseña y código de seguridad
 userRouter.post("/admin-access", adminCodeLimit, userController.enterAdmin);
 
-// Enlace de un solo uso para habilitar un celular de reparto
 userRouter.post(
   "/delivery-link",
   authMiddleware,
@@ -49,10 +46,8 @@ userRouter.post(
   userController.createDeliveryLink,
 );
 
-// Abrir ese enlace: el reparto entra sin email, contraseña ni código
 userRouter.post("/delivery-access", deliveryLimit, userController.enterDelivery);
 
-// Elegir o cambiar ese código, confirmando con la contraseña de la cuenta
 userRouter.post(
   "/admin-code",
   authMiddleware,
@@ -60,10 +55,8 @@ userRouter.post(
   userController.changeAdminCode,
 );
 
-// Elegir el email y la contraseña por primera vez, con el enlace de un solo uso
 userRouter.post("/setup", accountLimit, userController.createCredentials);
 
-// Cambiar el email o la contraseña de la cuenta, desde administración
 userRouter.post(
   "/account",
   authMiddleware,
@@ -72,7 +65,6 @@ userRouter.post(
   userController.changeAccount,
 );
 
-// Datos de la sesión actual
 userRouter.get("/profile", authMiddleware, (req, res) => {
   res.status(200).json({
     message: "Acceso autorizado",

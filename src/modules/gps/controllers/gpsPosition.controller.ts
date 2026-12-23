@@ -8,7 +8,6 @@ import type { Role } from "../../user/models/user.model";
 type UserLocals = { id: string; role: Role };
 
 const DEFAULT_LIMIT = 300;
-// El historial pide el recorrido completo de un reparto.
 const DEFAULT_HISTORY_LIMIT = 5000;
 
 function userOf(res: Response): UserLocals {
@@ -54,7 +53,6 @@ function respondError(res: Response, error: unknown, message: string): void {
 }
 
 const gpsPositionControllers = {
-  // POST /gps/posiciones — guarda una posición en el reparto activo.
   register: async (req: Request, res: Response): Promise<void> => {
     try {
       const user = userOf(res);
@@ -74,8 +72,6 @@ const gpsPositionControllers = {
     }
   },
 
-  // GET /gps/reparto/:claveUnica — recorrido de un reparto (el activo o uno
-  // ya finalizado), de la posición más vieja a la más nueva.
   getByDelivery: async (req: Request, res: Response): Promise<void> => {
     try {
       const limit =
@@ -94,7 +90,6 @@ const gpsPositionControllers = {
     }
   },
 
-  // GET /gps/activo — recorrido del reparto activo (la más nueva al final).
   getActive: async (req: Request, res: Response): Promise<void> => {
     try {
       const limit =
