@@ -60,7 +60,6 @@ async function login(): Promise<string> {
 beforeEach(async () => {
   attempts = 0;
   process.env.JWT_KEY = "clave-solo-para-tests";
-  process.env.ADMIN_CODE = CODE;
   mock.method(usersServices, "findAccountByEmail", async (email: string) =>
     email === account.email ? account : null,
   );
@@ -69,7 +68,12 @@ beforeEach(async () => {
     "addAdminCodeAttempt",
     async (_id: string, max: number) => (attempts++ < max ? account : null),
   );
-  account.adminCodeHash = undefined;
+  account.adminCodeHash = bcrypt.hashSync(CODE, 4);
+  account.email = "prueba@prueba.test";
+  account.password = bcrypt.hashSync(PASSWORD, 4);
+  mock.method(usersServices, "updateAccount", async (_id: string, changes: object) =>
+    Object.assign(account, changes),
+  );
   mock.method(usersServices, "findAccountById", async () => account);
   mock.method(
     usersServices,
@@ -163,8 +167,9 @@ test("pide sesión iniciada y un código de texto", async () => {
   );
 });
 
-test("sin código configurado nadie entra a la administración", async () => {
-  process.env.ADMIN_CODE = "";
+test("sin código elegido nadie entra, aunque haya uno en el servidor", async () => {
+  account.adminCodeHash = undefined;
+  process.env.ADMIN_CODE = "cualquiera";
   const { status } = await call("/users/admin-access", await login(), {
     code: "cualquiera",
   });
@@ -173,7 +178,7 @@ test("sin código configurado nadie entra a la administración", async () => {
 });
 
 test("el administrador elige el código y el anterior deja de servir", async () => {
-  process.env.ADMIN_CODE = "";
+  account.adminCodeHash = undefined;
   const token = await login();
   const change = (password: string, code: string) =>
     call("/users/admin-code", token, { password, code });
@@ -198,7 +203,64 @@ test("no cambia el código sin la contraseña, sin sesión o si es muy corto", a
   assert.equal(await status("", PASSWORD, "elegido-1"), 401);
   assert.equal(await status(token, PASSWORD, "12345"), 400);
   assert.equal(await status(token, { $ne: "" }, "elegido-1"), 400);
-  assert.equal(account.adminCodeHash, undefined);
+  assert.ok(bcrypt.compareSync(CODE, account.adminCodeHash!));
+});
+
+async function enterAdmin(): Promise<string> {
+  const { data } = await call("/users/admin-access", await login(), { code: CODE });
+
+  return data.token;
+}
+
+test("el administrador cambia email y contraseña, y los anteriores dejan de servir", async () => {
+  const token = await enterAdmin();
+  const { status, data } = await call("/users/account", token, {
+    password: PASSWORD,
+    email: " Nueva@Prueba.test ",
+    newPassword: "Distinta456",
+  });
+
+  assert.equal(status, 200);
+  assert.equal(data.email, "nueva@prueba.test");
+  assert.notEqual(account.password, "Distinta456");
+
+  const enter = async (email: string, password: string) =>
+    (await call("/users/login", "", { email, password })).status;
+  assert.equal(await enter("nueva@prueba.test", "Distinta456"), 200);
+  assert.equal(await enter("nueva@prueba.test", PASSWORD), 401);
+  assert.equal(await enter("prueba@prueba.test", "Distinta456"), 401);
+});
+
+test("cambiar sólo el email no toca la contraseña", async () => {
+  const before = account.password;
+  await call("/users/account", await enterAdmin(), {
+    password: PASSWORD,
+    email: "otra@prueba.test",
+  });
+  assert.equal(account.email, "otra@prueba.test");
+  assert.equal(account.password, before);
+});
+
+test("la cuenta no se cambia desde reparto, sin la contraseña o con datos inválidos", async () => {
+  const token = await enterAdmin();
+  const status = async (session: string, body: object) =>
+    (await call("/users/account", session, { password: PASSWORD, ...body })).status;
+  const email = "nueva@prueba.test";
+
+  assert.equal(await status("", { email }), 401);
+  assert.equal(await status(await login(), { email }), 403);
+  assert.equal(await status(token, { email, password: "incorrecta" }), 403);
+  assert.equal(await status(token, {}), 400);
+  assert.equal(await status(token, { email: "sin-arroba" }), 400);
+  assert.equal(await status(token, { email: { $ne: "" } }), 400);
+  assert.equal(await status(token, { newPassword: "corta1A" }), 400);
+  assert.equal(await status(token, { newPassword: "sinmayuscula1" }), 400);
+  assert.equal(account.email, "prueba@prueba.test");
+
+  mock.method(usersServices, "updateAccount", async () => {
+    throw Object.assign(new Error("duplicado"), { code: 11000 });
+  });
+  assert.equal(await status(token, { email }), 409);
 });
 
 test("ingresar sin email o contraseña responde 400", async () => {
