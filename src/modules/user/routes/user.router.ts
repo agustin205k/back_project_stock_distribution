@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { userController } from "../controllers/user.controller";
 import { authMiddleware } from "../../../middleware/auth.middleware";
+import { roleMiddleware } from "../../../middleware/role.middleware";
 import { rateLimit } from "../../../middleware/rateLimit.middleware";
 
 const userRouter = Router();
@@ -20,6 +21,13 @@ const adminCodeLimit = rateLimit({
   message: "Demasiados intentos. Probá de nuevo en unos minutos.",
 });
 
+const accountLimit = rateLimit({
+  name: "account",
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+  message: "Demasiados intentos. Probá de nuevo en unos minutos.",
+});
+
 // Inicio de sesión
 userRouter.post("/login", loginLimit, userController.login);
 
@@ -32,6 +40,18 @@ userRouter.post(
   authMiddleware,
   adminCodeLimit,
   userController.changeAdminCode,
+);
+
+// Elegir el email y la contraseña por primera vez, con el enlace de un solo uso
+userRouter.post("/setup", accountLimit, userController.createCredentials);
+
+// Cambiar el email o la contraseña de la cuenta, desde administración
+userRouter.post(
+  "/account",
+  authMiddleware,
+  roleMiddleware("admin"),
+  accountLimit,
+  userController.changeAccount,
 );
 
 // Datos de la sesión actual

@@ -58,6 +58,40 @@ const usersServices = {
     }).select("+password");
   },
 
+  /**
+   * Cambia el email y la contraseña de la cuenta que ya existe (el resto
+   * queda igual). Vale una sola vez: devuelve false si ya se eligieron.
+   */
+  createCredentials: async (
+    email: string,
+    password: string,
+  ): Promise<boolean> => {
+    const accounts = await UserModel.find({ role: "admin", active: true });
+
+    if (accounts.length !== 1) {
+      throw new Error("NOT-ONE-ACCOUNT");
+    }
+
+    const { modifiedCount } = await UserModel.updateOne(
+      { _id: accounts[0]!._id, credentialsSetAt: null },
+      { $set: { email, password, credentialsSetAt: new Date() } },
+      { runValidators: true },
+    );
+
+    return modifiedCount === 1;
+  },
+
+  updateAccount: async (
+    id: string,
+    changes: { email?: string; password?: string },
+  ): Promise<UserDocument | null> => {
+    return await UserModel.findOneAndUpdate(
+      { _id: id, role: "admin", active: true },
+      { $set: { ...changes, credentialsSetAt: new Date() } },
+      { returnDocument: "after", runValidators: true },
+    );
+  },
+
   /** Guarda el código nuevo y borra los intentos fallidos del anterior. */
   saveAdminCode: async (id: string, adminCodeHash: string): Promise<void> => {
     await UserModel.updateOne(
