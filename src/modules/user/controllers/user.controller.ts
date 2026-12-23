@@ -41,7 +41,15 @@ const userController = {
   },
 
   enterAdmin: async (req: Request, res: Response): Promise<void> => {
-    const code: unknown = req.body?.code;
+    const { email, password, code } = (req.body ?? {}) as Record<
+      string,
+      unknown
+    >;
+
+    if (typeof email !== "string" || typeof password !== "string") {
+      res.status(400).json({ message: "Ingresá el email y la contraseña" });
+      return;
+    }
 
     if (typeof code !== "string" || code.trim() === "") {
       res.status(400).json({ message: "Ingresá el código de seguridad" });
@@ -49,7 +57,7 @@ const userController = {
     }
 
     try {
-      const result = await userUseCases.enterAdmin(res.locals.user.id, code);
+      const result = await userUseCases.enterAdmin(email, password, code);
 
       res.status(200).json({
         message: "Acceso de administrador habilitado",
@@ -58,7 +66,11 @@ const userController = {
     } catch (error) {
       const reason = error instanceof Error ? error.message : "";
 
-      // 403 y no 401: la sesión sigue siendo válida, lo que falló es el código.
+      if (reason === "INVALID-CREDENTIALS") {
+        res.status(401).json({ message: "Email o contraseña incorrectos" });
+        return;
+      }
+
       if (reason === "INVALID-CODE") {
         res.status(403).json({ message: "Código incorrecto" });
         return;
@@ -79,6 +91,36 @@ const userController = {
       }
 
       res.status(500).json({ message: "Error al validar el código" });
+    }
+  },
+
+  createDeliveryLink: async (_req: Request, res: Response): Promise<void> => {
+    try {
+      res.status(201).json(await userUseCases.createDeliveryLink());
+    } catch {
+      res.status(500).json({ message: "Error al crear el enlace" });
+    }
+  },
+
+  enterDelivery: async (req: Request, res: Response): Promise<void> => {
+    const key: unknown = req.body?.key;
+
+    if (typeof key !== "string" || key === "") {
+      res.status(400).json({ message: "El enlace está incompleto" });
+      return;
+    }
+
+    try {
+      res.status(200).json(await userUseCases.enterDelivery(key));
+    } catch (error) {
+      if (error instanceof Error && error.message === "INVALID-KEY") {
+        res.status(403).json({
+          message: "El enlace ya se usó o venció. Pedí uno nuevo a administración.",
+        });
+        return;
+      }
+
+      res.status(500).json({ message: "Error al habilitar el celular" });
     }
   },
 
