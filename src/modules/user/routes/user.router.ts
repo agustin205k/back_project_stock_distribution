@@ -28,29 +28,33 @@ const accountLimit = rateLimit({
   message: "Demasiados intentos. Probá de nuevo en unos minutos.",
 });
 
-const deliveryLimit = rateLimit({
-  name: "delivery-access",
-  limit: 20,
-  windowMs: 15 * 60 * 1000,
-  message: "Demasiados intentos. Probá de nuevo en unos minutos.",
-});
-
 userRouter.post("/login", loginLimit, userController.login);
 
 userRouter.post("/admin-access", adminCodeLimit, userController.enterAdmin);
 
-userRouter.post(
-  "/delivery-link",
+userRouter.get(
+  "/employees",
   authMiddleware,
   roleMiddleware("admin"),
-  userController.createDeliveryLink,
+  userController.listEmployees,
 );
 
-userRouter.post("/delivery-access", deliveryLimit, userController.enterDelivery);
+userRouter.post(
+  "/employees",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.createEmployee,
+);
+
+userRouter.patch(
+  "/employees/:id",
+  authMiddleware,
+  roleMiddleware("admin"),
+  userController.updateEmployee,
+);
 
 userRouter.post(
   "/admin-code",
-  authMiddleware,
   adminCodeLimit,
   userController.changeAdminCode,
 );

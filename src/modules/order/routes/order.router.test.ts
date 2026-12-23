@@ -3,6 +3,7 @@ import { after, before, mock, test } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import jwt from 'jsonwebtoken';
+import { usersServices } from '../../user/services/user.service';
 import { orderUseCases } from '../useCases/order.useCases';
 import { orderRouter } from './order.router';
 
@@ -24,6 +25,7 @@ async function status(role: string | null, method = 'GET', path = '', body?: obj
 
 before(async () => {
   process.env.JWT_KEY = 'clave-solo-para-tests';
+  mock.method(usersServices, 'isActiveEmployee', async () => true);
   mock.method(orderUseCases, 'list', async () => []);
   mock.method(orderUseCases, 'changeStatus', async () => ({}));
   server = app.listen(0, '127.0.0.1');
