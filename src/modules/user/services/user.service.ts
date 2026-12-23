@@ -50,6 +50,11 @@ const usersServices = {
     ).select("+adminCodeHash");
   },
 
+  /** La cuenta de la app, a cuyo nombre trabaja el reparto. */
+  findAccount: async (): Promise<UserDocument | null> => {
+    return await UserModel.findOne({ role: "admin", active: true });
+  },
+
   findAccountById: async (id: string): Promise<UserDocument | null> => {
     return await UserModel.findOne({
       _id: id,
