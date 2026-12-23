@@ -24,7 +24,6 @@ const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 export const orderUseCases = {
   list: () => orderService.list(),
 
-  /** El precio sale siempre de la base: el del producto o el especial del cliente. */
   async create(input: CreateOrderInput) {
     if (new Set(input.items.map((item) => item.product)).size !== input.items.length) {
       throw new BadRequestError('Hay un producto repetido en el pedido');

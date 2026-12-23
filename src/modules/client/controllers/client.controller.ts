@@ -139,7 +139,6 @@ const clientController = {
     }
   },
 
-  // PUT /clientes/:id/foto — sube o reemplaza la foto de la casa.
   changePhoto: async (req: Request, res: Response): Promise<void> => {
     try {
       const id = String(req.params.id);
@@ -187,7 +186,6 @@ const clientController = {
     }
   },
 
-  // DELETE /clientes/:id/foto — quita la foto de la casa.
   removePhoto: async (req: Request, res: Response): Promise<void> => {
     try {
       const id = String(req.params.id);

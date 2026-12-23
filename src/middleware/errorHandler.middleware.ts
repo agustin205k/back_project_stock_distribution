@@ -27,7 +27,6 @@ const errorHandler = (
     return res.status(409).json({ message: 'Ese valor ya está registrado' });
   }
 
-  // Errores de Express al leer el pedido: JSON mal formado o demasiado grande.
   const status = (error as { status?: unknown } | null)?.status;
   if (typeof status === 'number' && status >= 400 && status < 500) {
     return res.status(status).json({ message: 'No se pudo leer el pedido' });

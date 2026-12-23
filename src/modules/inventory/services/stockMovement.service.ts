@@ -7,7 +7,6 @@ import {
   type StockMovementType,
 } from "../models/stockMovement.model";
 
-// El servidor de Vercel está en UTC: los días se cuentan en hora de Argentina.
 const ARGENTINA_OFFSET = "-03:00";
 
 type MovementsFilter = {
@@ -19,7 +18,6 @@ type MovementsFilter = {
 };
 
 const stockMovementServices = {
-  /** Indica si el movimiento ya fue compensado. */
   isCompensated: async (
     id: string,
     session?: ClientSession,

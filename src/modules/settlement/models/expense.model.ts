@@ -15,7 +15,6 @@ const expenseSchema = new Schema(
     },
     recordedBy: { type: Types.ObjectId, ref: 'User', required: true },
     date: { type: Date, required: true, default: Date.now },
-    /** Un gasto no se borra: se anula. */
     cancelledAt: { type: Date },
     cancelledBy: { type: Types.ObjectId, ref: 'User' },
   },

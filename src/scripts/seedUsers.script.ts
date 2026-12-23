@@ -5,7 +5,6 @@ import { connectDb } from '../config/connectDb.config';
 import { UserModel } from '../modules/user/models/user.model';
 import { UserRole } from '../shared/enums/role.enum';
 
-// Crea (o actualiza) la única cuenta de la app.
 async function seed() {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
