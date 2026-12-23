@@ -6,6 +6,7 @@ type Role = "admin" | "employee";
 interface User {
   name: string;
   email: string;
+  username?: string;
   password: string;
   role: Role;
   active: boolean;
@@ -25,6 +26,7 @@ const userSchema = new Schema<User>(
       trim: true,
       lowercase: true,
     },
+    username: { type: String, trim: true, lowercase: true },
     password: { type: String, required: true, select: false },
     role: {
       type: String,

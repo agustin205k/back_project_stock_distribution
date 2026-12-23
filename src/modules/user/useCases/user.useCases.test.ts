@@ -9,7 +9,6 @@ import { roleMiddleware } from "../../../middleware/role.middleware";
 import { authMiddleware } from "../../../middleware/auth.middleware";
 import type { UserDocument } from "../models/user.model";
 import { userRouter } from "../routes/user.router";
-import { deliveryLinkService } from "../services/deliveryLink.service";
 import { usersServices } from "../services/user.service";
 import { RateLimitHit } from "../../../config/rateLimitStore.config";
 
@@ -35,10 +34,15 @@ const account = {
 let attempts = 0;
 let server: ReturnType<typeof app.listen>;
 
-async function call(path: string, token = "", body?: unknown) {
+async function call(
+  path: string,
+  token = "",
+  body?: unknown,
+  method = body === undefined ? "GET" : "POST",
+) {
   const { port } = server.address() as AddressInfo;
   const response = await fetch(`http://127.0.0.1:${port}${path}`, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
@@ -49,9 +53,19 @@ async function call(path: string, token = "", body?: unknown) {
   return { status: response.status, data: await response.json() };
 }
 
+const employee = {
+  _id: "000000000000000000000002",
+  name: "Repartidor",
+  username: "repartidor",
+  email: "repartidor@reparto.invalid",
+  password: bcrypt.hashSync(PASSWORD, 4),
+  role: "employee",
+  active: true,
+} as unknown as UserDocument;
+
 async function login(): Promise<string> {
   const { data } = await call("/users/login", "", {
-    email: account.email,
+    user: "repartidor",
     password: PASSWORD,
   });
 
@@ -66,16 +80,22 @@ const adminAccess = (code: unknown, changes: object = {}) =>
     ...changes,
   });
 
-const links = new Map<string, Date>();
-
 beforeEach(async () => {
   attempts = 0;
-  links.clear();
-  mock.method(usersServices, "findAccount", async () => account);
-  mock.method(deliveryLinkService, "create", async (hash: string, until: Date) => {
-    links.set(hash, until);
-  });
-  mock.method(deliveryLinkService, "use", async (hash: string) => links.delete(hash));
+  employee.active = true;
+  mock.method(usersServices, "findEmployeeByUsername", async (username: string) =>
+    username === "repartidor" && employee.active ? employee : null,
+  );
+  mock.method(
+    usersServices,
+    "isActiveEmployee",
+    async (id: string) => id === String(employee._id) && employee.active,
+  );
+  mock.method(
+    usersServices,
+    "updateEmployee",
+    async (_id: string, changes: object) => Object.assign(employee, changes),
+  );
   process.env.JWT_KEY = "clave-solo-para-tests";
   mock.method(usersServices, "findAccountByEmail", async (email: string) =>
     email === account.email ? account : null,
@@ -116,15 +136,90 @@ afterEach(() => {
   server.close();
 });
 
-test("al iniciar sesión no se entra como administrador", async () => {
+test("con el correo de administración falta el código y no hay sesión", async () => {
   const { status, data } = await call("/users/login", "", {
-    email: account.email,
+    user: account.email,
+    password: PASSWORD,
+  });
+
+  assert.equal(status, 200);
+  assert.equal(data.needsCode, true);
+  assert.equal(data.token, undefined);
+});
+
+test("el empleado entra a reparto con su usuario y no a administración", async () => {
+  const { status, data } = await call("/users/login", "", {
+    user: "repartidor",
     password: PASSWORD,
   });
 
   assert.equal(status, 200);
   assert.equal(data.user.role, "employee");
+  assert.equal(data.user.name, "Repartidor");
+  assert.equal((await call("/users/profile", data.token)).status, 200);
   assert.equal((await call("/admin", data.token)).status, 403);
+  assert.equal(
+    (await call("/users/login", "", { user: "repartidor", password: "Otra12345" }))
+      .status,
+    401,
+  );
+});
+
+test("al quitar el acceso, la sesión abierta deja de servir", async () => {
+  const { data: admin } = await adminAccess(CODE);
+  const token = await login();
+  const path = `/users/employees/${String(employee._id)}`;
+
+  assert.equal((await call(path, token, { active: false }, "PATCH")).status, 403);
+  assert.equal(
+    (await call(path, admin.token, { active: false }, "PATCH")).status,
+    200,
+  );
+  assert.equal((await call("/users/profile", token)).status, 401);
+  assert.equal(
+    (await call("/users/login", "", { user: "repartidor", password: PASSWORD }))
+      .status,
+    401,
+  );
+});
+
+test("una sesión de reparto anterior, sin empleado, no sirve", async () => {
+  const old = jwt.sign(
+    { id: String(account._id), role: "employee" },
+    process.env.JWT_KEY!,
+  );
+
+  assert.equal((await call("/users/profile", old)).status, 401);
+});
+
+test("sólo administración crea empleados, con datos válidos y sin repetir", async () => {
+  const { data: admin } = await adminAccess(CODE);
+  const saved: Array<{ password: string }> = [];
+  mock.method(
+    usersServices,
+    "createEmployee",
+    async (data: { username: string; password: string }) => {
+      if (saved.length) throw Object.assign(new Error("duplicado"), { code: 11000 });
+      saved.push(data);
+      return { ...employee, ...data, _id: employee._id };
+    },
+  );
+  const body = { name: "Ana", username: " Ana.R ", password: PASSWORD };
+  const status = async (token: string, changes: object = {}) =>
+    (await call("/users/employees", token, { ...body, ...changes })).status;
+
+  assert.equal(await status(await login()), 403);
+  assert.equal(await status(""), 401);
+  assert.equal(await status(admin.token, { username: "ana@x.com" }), 400);
+  assert.equal(await status(admin.token, { password: "corta" }), 400);
+  assert.equal(await status(admin.token, { name: " " }), 400);
+
+  const created = await call("/users/employees", admin.token, body);
+  assert.equal(created.status, 201);
+  assert.equal(created.data.username, "ana.r");
+  assert.equal(created.data.password, undefined);
+  assert.notEqual(saved[0]?.password, PASSWORD);
+  assert.equal(await status(admin.token), 409);
 });
 
 test("el código correcto habilita la administración", async () => {
@@ -175,40 +270,6 @@ test("con el código solo no se entra, ni desde un celular habilitado", async ()
   assert.equal((await adminAccess({ $ne: "" })).status, 400);
 });
 
-test("el enlace de reparto habilita un celular sin datos y una sola vez", async () => {
-  const { data: admin } = await adminAccess(CODE);
-  const { status, data } = await call("/users/delivery-link", admin.token, {});
-
-  assert.equal(status, 201);
-  assert.ok(!links.has(data.key));
-
-  const first = await call("/users/delivery-access", "", { key: data.key });
-
-  assert.equal(first.status, 200);
-  assert.equal(first.data.user.role, "employee");
-  assert.equal((await call("/admin", first.data.token)).status, 403);
-  assert.equal(
-    (await call("/users/delivery-access", "", { key: data.key })).status,
-    403,
-  );
-});
-
-test("reparto no puede crear enlaces y uno inventado no sirve", async () => {
-  assert.equal(
-    (await call("/users/delivery-link", await login(), {})).status,
-    403,
-  );
-  assert.equal((await call("/users/delivery-link", "", {})).status, 401);
-  assert.equal(
-    (await call("/users/delivery-access", "", { key: "inventada" })).status,
-    403,
-  );
-  assert.equal(
-    (await call("/users/delivery-access", "", { key: { $ne: "" } })).status,
-    400,
-  );
-});
-
 test("sin código elegido nadie entra, aunque haya uno en el servidor", async () => {
   account.adminCodeHash = undefined;
   process.env.ADMIN_CODE = "cualquiera";
@@ -219,9 +280,8 @@ test("sin código elegido nadie entra, aunque haya uno en el servidor", async ()
 
 test("el administrador elige el código y el anterior deja de servir", async () => {
   account.adminCodeHash = undefined;
-  const token = await login();
   const change = (password: string, code: string) =>
-    call("/users/admin-code", token, { password, code });
+    call("/users/admin-code", "", { email: account.email, password, code });
   const enter = async (code: string) =>
     (await adminAccess(code)).status;
 
@@ -234,15 +294,14 @@ test("el administrador elige el código y el anterior deja de servir", async () 
   assert.equal(await enter("elegido-2"), 200);
 });
 
-test("no cambia el código sin la contraseña, sin sesión o si es muy corto", async () => {
-  const token = await login();
-  const status = async (session: string, password: unknown, code: unknown) =>
-    (await call("/users/admin-code", session, { password, code })).status;
+test("no cambia el código sin la contraseña o si es muy corto", async () => {
+  const status = async (email: unknown, password: unknown, code: unknown) =>
+    (await call("/users/admin-code", "", { email, password, code })).status;
 
-  assert.equal(await status(token, "incorrecta", "elegido-1"), 403);
-  assert.equal(await status("", PASSWORD, "elegido-1"), 401);
-  assert.equal(await status(token, PASSWORD, "12345"), 400);
-  assert.equal(await status(token, { $ne: "" }, "elegido-1"), 400);
+  assert.equal(await status(account.email, "incorrecta", "elegido-1"), 403);
+  assert.equal(await status("repartidor", PASSWORD, "elegido-1"), 403);
+  assert.equal(await status(account.email, PASSWORD, "12345"), 400);
+  assert.equal(await status(account.email, { $ne: "" }, "elegido-1"), 400);
   assert.ok(bcrypt.compareSync(CODE, account.adminCodeHash!));
 });
 
@@ -265,7 +324,7 @@ test("el administrador cambia email y contraseña, y los anteriores dejan de ser
   assert.notEqual(account.password, "Distinta456");
 
   const enter = async (email: string, password: string) =>
-    (await call("/users/login", "", { email, password })).status;
+    (await call("/users/login", "", { user: email, password })).status;
   assert.equal(await enter("nueva@prueba.test", "Distinta456"), 200);
   assert.equal(await enter("nueva@prueba.test", PASSWORD), 401);
   assert.equal(await enter("prueba@prueba.test", "Distinta456"), 401);

@@ -1,21 +1,14 @@
-import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
 import type { Role, UserDocument } from "../models/user.model";
 import { isSetupKey } from "../helpers/setupKey.helpers";
-import { deliveryLinkService } from "../services/deliveryLink.service";
 import { usersServices } from "../services/user.service";
 
 export const MAX_CODE_ATTEMPTS = 5;
 export const CODE_WINDOW_MS = 15 * 60 * 1000;
 
-export const DELIVERY_LINK_MS = 24 * 60 * 60 * 1000;
-
 const SESSION_DURATION = { employee: "365d", admin: "8h" } as const;
-
-const hashKey = (key: string) =>
-  createHash("sha256").update(key).digest("hex");
 
 type Session = {
   token: string;
@@ -35,9 +28,18 @@ function createSession(user: UserDocument, role: Role): Session {
     token: jwt.sign({ id, role }, jwtKey, {
       expiresIn: SESSION_DURATION[role],
     }),
-    user: { id, name: user.name, email: user.email, role },
+    user: { id, name: user.name, email: user.username ?? user.email, role },
   };
 }
+
+type Employee = { id: string; name: string; username: string; active: boolean };
+
+const toEmployee = (user: UserDocument): Employee => ({
+  id: user._id.toString(),
+  name: user.name,
+  username: user.username ?? "",
+  active: user.active,
+});
 
 async function checkCredentials(
   email: string,
@@ -57,8 +59,23 @@ async function checkCredentials(
 }
 
 const userUseCases = {
-  login: async (email: string, password: string): Promise<Session> =>
-    createSession(await checkCredentials(email, password), "employee"),
+  login: async (
+    user: string,
+    password: string,
+  ): Promise<Session | { needsCode: true }> => {
+    if (user.includes("@")) {
+      await checkCredentials(user, password);
+      return { needsCode: true };
+    }
+
+    const employee = await usersServices.findEmployeeByUsername(user);
+
+    if (!employee || !(await bcrypt.compare(password, employee.password))) {
+      throw new Error("INVALID-CREDENTIALS");
+    }
+
+    return createSession(employee, "employee");
+  },
 
   enterAdmin: async (
     email: string,
@@ -89,41 +106,50 @@ const userUseCases = {
     return createSession(user, "admin");
   },
 
-  createDeliveryLink: async (): Promise<{ key: string; expiresAt: Date }> => {
-    const key = randomBytes(24).toString("base64url");
-    const expiresAt = new Date(Date.now() + DELIVERY_LINK_MS);
+  listEmployees: async (): Promise<Employee[]> =>
+    (await usersServices.listEmployees()).map(toEmployee),
 
-    await deliveryLinkService.create(hashKey(key), expiresAt);
+  createEmployee: async (data: {
+    name: string;
+    username: string;
+    password: string;
+  }): Promise<Employee> =>
+    toEmployee(
+      await usersServices.createEmployee({
+        ...data,
+        password: await bcrypt.hash(data.password, 10),
+      }),
+    ),
 
-    return { key, expiresAt };
-  },
+  updateEmployee: async (
+    id: string,
+    changes: { password?: string; active?: boolean },
+  ): Promise<Employee> => {
+    const updated = await usersServices.updateEmployee(id, {
+      ...(changes.active === undefined ? {} : { active: changes.active }),
+      ...(changes.password
+        ? { password: await bcrypt.hash(changes.password, 10) }
+        : {}),
+    });
 
-  enterDelivery: async (key: string): Promise<Session> => {
-    const user = await usersServices.findAccount();
-
-    if (!user) {
-      throw new Error("ACCOUNT-NOT-FOUND");
+    if (!updated) {
+      throw new Error("EMPLOYEE-NOT-FOUND");
     }
 
-    if (!(await deliveryLinkService.use(hashKey(key)))) {
-      throw new Error("INVALID-KEY");
-    }
-
-    return createSession(user, "employee");
+    return toEmployee(updated);
   },
 
   changeAdminCode: async (
-    userId: string,
+    email: string,
     password: string,
     code: string,
   ): Promise<void> => {
-    const user = await usersServices.findAccountById(userId);
+    const user = await checkCredentials(email, password);
 
-    if (!user || !(await bcrypt.compare(password, user.password))) {
-      throw new Error("INVALID-PASSWORD");
-    }
-
-    await usersServices.saveAdminCode(userId, await bcrypt.hash(code, 10));
+    await usersServices.saveAdminCode(
+      user._id.toString(),
+      await bcrypt.hash(code, 10),
+    );
   },
 
   createCredentials: async (

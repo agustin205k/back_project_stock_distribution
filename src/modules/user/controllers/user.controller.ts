@@ -1,6 +1,11 @@
 import type { Request, Response } from "express";
+import { isValidObjectId } from "mongoose";
 import { isDuplicateError } from "../../../shared/utils/withTransaction";
-import { isValidEmail, isValidPassword } from "../helpers/account.helpers";
+import {
+  isValidEmail,
+  isValidPassword,
+  isValidUsername,
+} from "../helpers/account.helpers";
 import {
   MAX_ADMIN_CODE_LENGTH,
   MIN_ADMIN_CODE_LENGTH,
@@ -12,15 +17,15 @@ const PASSWORD_RULES =
 
 const userController = {
   login: async (req: Request, res: Response): Promise<void> => {
-    const { email, password } = (req.body ?? {}) as Record<string, unknown>;
+    const { user, password } = (req.body ?? {}) as Record<string, unknown>;
 
-    if (typeof email !== "string" || typeof password !== "string") {
-      res.status(400).json({ message: "Ingresá el email y la contraseña" });
+    if (typeof user !== "string" || typeof password !== "string") {
+      res.status(400).json({ message: "Ingresá el usuario y la contraseña" });
       return;
     }
 
     try {
-      const result = await userUseCases.login(email, password);
+      const result = await userUseCases.login(user, password);
 
       res.status(200).json({
         message: "Inicio de sesión correcto",
@@ -29,7 +34,7 @@ const userController = {
     } catch (error) {
       if (error instanceof Error && error.message === "INVALID-CREDENTIALS") {
         res.status(401).json({
-          message: "Email o contraseña incorrectos",
+          message: "Usuario o contraseña incorrectos",
         });
         return;
       }
@@ -94,40 +99,109 @@ const userController = {
     }
   },
 
-  createDeliveryLink: async (_req: Request, res: Response): Promise<void> => {
+  listEmployees: async (_req: Request, res: Response): Promise<void> => {
     try {
-      res.status(201).json(await userUseCases.createDeliveryLink());
+      res.status(200).json(await userUseCases.listEmployees());
     } catch {
-      res.status(500).json({ message: "Error al crear el enlace" });
+      res.status(500).json({ message: "Error al buscar los empleados" });
     }
   },
 
-  enterDelivery: async (req: Request, res: Response): Promise<void> => {
-    const key: unknown = req.body?.key;
+  createEmployee: async (req: Request, res: Response): Promise<void> => {
+    const { name, username, password } = (req.body ?? {}) as Record<
+      string,
+      unknown
+    >;
 
-    if (typeof key !== "string" || key === "") {
-      res.status(400).json({ message: "El enlace está incompleto" });
+    if (
+      typeof name !== "string" ||
+      typeof username !== "string" ||
+      typeof password !== "string"
+    ) {
+      res.status(400).json({ message: "Los datos no son válidos" });
+      return;
+    }
+
+    const newName = name.trim();
+    const newUsername = username.trim().toLowerCase();
+
+    if (!newName || newName.length > 60) {
+      res.status(400).json({ message: "Escribí el nombre del empleado" });
+      return;
+    }
+
+    if (!isValidUsername(newUsername)) {
+      res.status(400).json({
+        message:
+          "El usuario tiene que tener de 3 a 30 letras o números, sin espacios, acentos ni arroba",
+      });
+      return;
+    }
+
+    if (!isValidPassword(password)) {
+      res.status(400).json({ message: PASSWORD_RULES });
       return;
     }
 
     try {
-      res.status(200).json(await userUseCases.enterDelivery(key));
+      res.status(201).json(
+        await userUseCases.createEmployee({
+          name: newName,
+          username: newUsername,
+          password,
+        }),
+      );
     } catch (error) {
-      if (error instanceof Error && error.message === "INVALID-KEY") {
-        res.status(403).json({
-          message: "El enlace ya se usó o venció. Pedí uno nuevo a administración.",
-        });
+      if (isDuplicateError(error)) {
+        res.status(409).json({ message: "Ya hay un empleado con ese usuario" });
         return;
       }
 
-      res.status(500).json({ message: "Error al habilitar el celular" });
+      res.status(500).json({ message: "Error al guardar el empleado" });
+    }
+  },
+
+  updateEmployee: async (req: Request, res: Response): Promise<void> => {
+    const id = String(req.params.id);
+    const { password, active } = (req.body ?? {}) as Record<string, unknown>;
+
+    if (
+      !isValidObjectId(id) ||
+      (password !== undefined && typeof password !== "string") ||
+      (active !== undefined && typeof active !== "boolean") ||
+      (password === undefined && active === undefined)
+    ) {
+      res.status(400).json({ message: "Los datos no son válidos" });
+      return;
+    }
+
+    if (password !== undefined && !isValidPassword(password)) {
+      res.status(400).json({ message: PASSWORD_RULES });
+      return;
+    }
+
+    try {
+      res
+        .status(200)
+        .json(await userUseCases.updateEmployee(id, { password, active }));
+    } catch (error) {
+      if (error instanceof Error && error.message === "EMPLOYEE-NOT-FOUND") {
+        res.status(404).json({ message: "No se encontró el empleado" });
+        return;
+      }
+
+      res.status(500).json({ message: "Error al guardar el empleado" });
     }
   },
 
   changeAdminCode: async (req: Request, res: Response): Promise<void> => {
-    const { password, code } = (req.body ?? {}) as Record<string, unknown>;
+    const { email, password, code } = (req.body ?? {}) as Record<string, unknown>;
 
-    if (typeof password !== "string" || typeof code !== "string") {
+    if (
+      typeof email !== "string" ||
+      typeof password !== "string" ||
+      typeof code !== "string"
+    ) {
       res.status(400).json({ message: "Ingresá la contraseña y el código" });
       return;
     }
@@ -146,13 +220,13 @@ const userController = {
 
     try {
       await userUseCases.changeAdminCode(
-        res.locals.user.id,
+        email,
         password,
         newCode,
       );
       res.status(200).json({ message: "Código de seguridad guardado" });
     } catch (error) {
-      if (error instanceof Error && error.message === "INVALID-PASSWORD") {
+      if (error instanceof Error && error.message === "INVALID-CREDENTIALS") {
         res.status(403).json({ message: "La contraseña no es correcta" });
         return;
       }
